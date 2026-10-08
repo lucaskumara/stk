@@ -10,8 +10,8 @@ type Props = {
 
 export const metadata = { robots: { index: false } };
 
-/** The page OBS loads as a browser source. Renders only the overlay on a transparent background. */
-export default async function OverlayRenderPage({ params, searchParams }: Props) {
+/** Renders a template with settings from the query string. Used for the editor's unsaved preview. */
+export default async function PreviewPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const meta = getOverlay(slug);
   const Component = overlayComponents[slug];

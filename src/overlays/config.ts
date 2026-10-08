@@ -49,3 +49,12 @@ export function toQueryString(meta: OverlayMeta, config: OverlayConfig): string 
   const qs = params.toString();
   return qs ? `?${qs}` : "";
 }
+
+/** Validates a stored or submitted config object, filling in defaults for anything missing or invalid. */
+export function normalizeConfig(meta: OverlayMeta, raw: Record<string, unknown>): OverlayConfig {
+  const params: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "string" || typeof value === "number") params[key] = String(value);
+  }
+  return parseConfig(meta, params);
+}
