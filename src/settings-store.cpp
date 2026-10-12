@@ -11,7 +11,13 @@
 #include <obs-module.h>
 #include <plugin-support.h>
 
+#include "secret-store.hpp"
+
 namespace {
+
+// The real file is a few hundred bytes; anything much bigger is not ours.
+constexpr qint64 MAX_FILE_BYTES = 64 * 1024;
+constexpr int MAX_FIELD_LENGTH = 2048;
 
 QString settingsPath()
 {
@@ -21,40 +27,68 @@ QString settingsPath()
 	return result;
 }
 
+QString clipped(QString text)
+{
+	text.truncate(MAX_FIELD_LENGTH);
+	return text;
+}
+
 } // namespace
 
 namespace SettingsStore {
 
-void load(std::vector<DestinationConfig> &configs)
+bool load(std::vector<DestinationConfig> &configs)
 {
 	QFile file(settingsPath());
-	if (!file.open(QIODevice::ReadOnly))
-		return;
+	if (!file.exists() || file.size() > MAX_FILE_BYTES || !file.open(QIODevice::ReadOnly))
+		return false;
 
+	bool needsResave = false;
 	const QJsonArray saved = QJsonDocument::fromJson(file.readAll()).object().value("destinations").toArray();
 	for (const QJsonValue &value : saved) {
 		const QJsonObject entry = value.toObject();
 		for (DestinationConfig &config : configs) {
 			if (config.id != entry.value("id").toString())
 				continue;
+
 			config.enabled = entry.value("enabled").toBool();
 			config.customServer = entry.value("customServer").toBool();
-			config.serverUrl = entry.value("serverUrl").toString();
-			config.streamKey = entry.value("streamKey").toString();
+			config.serverUrl = clipped(entry.value("serverUrl").toString());
+
+			QString key;
+			switch (SecretStore::unprotect(clipped(entry.value("streamKey").toString()), key)) {
+			case SecretStore::Result::Ok:
+				break;
+			case SecretStore::Result::Legacy:
+				needsResave = SecretStore::isEncrypted();
+				break;
+			case SecretStore::Result::Failed:
+				obs_log(LOG_WARNING, "Could not decrypt the saved %s stream key; please enter it again",
+					qUtf8Printable(config.id));
+				key.clear();
+				break;
+			}
+			config.streamKey = key;
 		}
 	}
+	return needsResave;
 }
 
 void save(const std::vector<DestinationConfig> &configs)
 {
 	QJsonArray destinations;
 	for (const DestinationConfig &config : configs) {
+		const QString protectedKey = SecretStore::protect(config.streamKey);
+		if (protectedKey.isEmpty() && !config.streamKey.isEmpty())
+			obs_log(LOG_WARNING, "Could not protect the %s stream key, so it was not saved",
+				qUtf8Printable(config.id));
+
 		destinations.append(QJsonObject{
 			{"id", config.id},
 			{"enabled", config.enabled},
 			{"customServer", config.customServer},
 			{"serverUrl", config.serverUrl},
-			{"streamKey", config.streamKey},
+			{"streamKey", protectedKey},
 		});
 	}
 
@@ -62,13 +96,15 @@ void save(const std::vector<DestinationConfig> &configs)
 	QDir().mkpath(QFileInfo(path).absolutePath());
 
 	QSaveFile file(path);
+	// Owner-only before any content is written, so the file is never briefly readable by others.
+	file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
 	if (!file.open(QIODevice::WriteOnly)) {
-		obs_log(LOG_WARNING, "Could not write settings to %s", qUtf8Printable(path));
+		obs_log(LOG_WARNING, "Could not write the settings file");
 		return;
 	}
-	file.write(QJsonDocument(QJsonObject{{"destinations", destinations}}).toJson());
+	file.write(QJsonDocument(QJsonObject{{"destinations", destinations}}).toJson(QJsonDocument::Compact));
 	if (!file.commit())
-		obs_log(LOG_WARNING, "Could not save settings to %s", qUtf8Printable(path));
+		obs_log(LOG_WARNING, "Could not save the settings file");
 }
 
 } // namespace SettingsStore

@@ -47,8 +47,24 @@ target_sources(
     src/extra-streams.hpp
     src/main-service.cpp
     src/main-service.hpp
+    src/secret-store.cpp
+    src/secret-store.hpp
     src/settings-store.cpp
     src/settings-store.hpp
 )
+
+if(WIN32)
+  # DPAPI, used to encrypt stream keys at rest.
+  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE crypt32)
+endif()
+
+if(MSVC)
+  # Control Flow Guard and extra runtime checks. /guard:cf can't be combined with Debug's /ZI.
+  target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/guard:cf> /sdl)
+  target_link_options(
+    ${CMAKE_PROJECT_NAME}
+    PRIVATE $<$<NOT:$<CONFIG:Debug>>:/GUARD:CF> /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA
+  )
+endif()
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})

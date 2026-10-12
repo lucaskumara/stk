@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QIcon>
 #include <QWidget>
 #include <vector>
 
@@ -35,6 +36,9 @@ private:
 		QString message;
 	};
 
+	void showEvent(QShowEvent *event) override;
+	void changeEvent(QEvent *event) override;
+
 	static void frontendCallback(enum obs_frontend_event event, void *data);
 
 	void addRow(const DestinationConfig &config);
@@ -54,6 +58,7 @@ private:
 	QWidget *rowsContainer_;
 	QLabel *hintLabel_;
 	QTimer *pollTimer_;
+	QIcon gearIcon_;
 	ExtraStreams streams_;
 	MainService main_;
 	bool streamingActive_ = false;

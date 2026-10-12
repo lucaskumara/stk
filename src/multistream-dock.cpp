@@ -1,6 +1,8 @@
 #include "multistream-dock.hpp"
 
 #include <QCheckBox>
+#include <QEvent>
+#include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -23,7 +25,9 @@ namespace {
 
 constexpr int LOGO_SIZE = 20;
 constexpr int GEAR_ICON_SIZE = 16;
-constexpr int MAIN_SERVICE_POLL_MS = 1500;
+constexpr int MAIN_SERVICE_POLL_MS = 2000;
+// Logos are a few KB; refuse anything big rather than hand it to an image decoder.
+constexpr qint64 MAX_LOGO_BYTES = 512 * 1024;
 
 // A plain cog: a toothed ring (dashed stroke) around a hollow center.
 const char *GEAR_SVG_TEMPLATE =
@@ -64,6 +68,13 @@ QPixmap renderSvg(QSvgRenderer &renderer, int size, qreal devicePixelRatio)
 	return pixmap;
 }
 
+QIcon makeGearIcon(const QColor &color, qreal devicePixelRatio)
+{
+	const QByteArray svg = QString::fromLatin1(GEAR_SVG_TEMPLATE).arg(color.name()).toUtf8();
+	QSvgRenderer renderer(svg);
+	return QIcon(renderSvg(renderer, GEAR_ICON_SIZE, devicePixelRatio));
+}
+
 // Looks for <plugin data>/icons/<name>.svg, then .png. Returns a null pixmap if neither exists.
 QPixmap loadLogo(const QString &name, qreal devicePixelRatio)
 {
@@ -75,6 +86,9 @@ QPixmap loadLogo(const QString &name, qreal devicePixelRatio)
 
 		const QString filePath = QString::fromUtf8(path);
 		bfree(path);
+
+		if (QFileInfo(filePath).size() > MAX_LOGO_BYTES)
+			continue;
 
 		if (QString::fromLatin1(ext) == "svg") {
 			QSvgRenderer renderer(filePath);
@@ -103,11 +117,17 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 		DestinationConfig config;
 		config.id = QString::fromUtf8(platform.id);
 		config.name = QString::fromUtf8(platform.name);
+		config.keyLink = QString::fromUtf8(platform.keyLink);
 		if (platform.defaultServer)
 			config.defaultServer = QString::fromUtf8(platform.defaultServer);
 		configs.push_back(config);
 	}
-	SettingsStore::load(configs);
+	const bool needsResave = SettingsStore::load(configs);
+	// Re-saving upgrades a key an older version stored unprotected.
+	if (needsResave)
+		SettingsStore::save(configs);
+
+	gearIcon_ = makeGearIcon(palette().buttonText().color(), devicePixelRatioF());
 
 	auto *layout = new QVBoxLayout(this);
 
@@ -133,7 +153,11 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 	refreshMainService();
 
 	pollTimer_ = new QTimer(this);
-	connect(pollTimer_, &QTimer::timeout, this, &MultistreamDock::refreshMainService);
+	// A hidden dock has nobody to show the result to, so it skips the check and showEvent catches up.
+	connect(pollTimer_, &QTimer::timeout, this, [this] {
+		if (isVisible())
+			refreshMainService();
+	});
 	pollTimer_->start(MAIN_SERVICE_POLL_MS);
 
 	obs_frontend_add_event_callback(frontendCallback, this);
@@ -142,6 +166,24 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 MultistreamDock::~MultistreamDock()
 {
 	obs_frontend_remove_event_callback(frontendCallback, this);
+}
+
+void MultistreamDock::showEvent(QShowEvent *event)
+{
+	QWidget::showEvent(event);
+	refreshMainService();
+}
+
+void MultistreamDock::changeEvent(QEvent *event)
+{
+	QWidget::changeEvent(event);
+
+	// The gear is drawn in the theme's text color, so redraw it when the user switches themes.
+	if (event->type() == QEvent::PaletteChange) {
+		gearIcon_ = makeGearIcon(palette().buttonText().color(), devicePixelRatioF());
+		for (Row &row : rows_)
+			row.settingsButton->setIcon(gearIcon_);
+	}
 }
 
 void MultistreamDock::frontendCallback(enum obs_frontend_event event, void *data)
@@ -179,11 +221,8 @@ void MultistreamDock::addRow(const DestinationConfig &config)
 		updateHint();
 	});
 
-	const QByteArray gearSvg =
-		QString::fromLatin1(GEAR_SVG_TEMPLATE).arg(palette().buttonText().color().name()).toUtf8();
-	QSvgRenderer gearRenderer(gearSvg);
 	row.settingsButton = new QPushButton(rowsContainer_);
-	row.settingsButton->setIcon(QIcon(renderSvg(gearRenderer, GEAR_ICON_SIZE, dpr)));
+	row.settingsButton->setIcon(gearIcon_);
 	row.settingsButton->setIconSize(QSize(GEAR_ICON_SIZE, GEAR_ICON_SIZE));
 	row.settingsButton->setFixedSize(32, 28);
 	connect(row.settingsButton, &QPushButton::clicked, this, [this, index] { openSettings(index); });
@@ -393,7 +432,7 @@ void MultistreamDock::onExtraState(const QString &id, ExtraStreams::State state,
 		if (row.config.id != id)
 			continue;
 		row.state = state;
-		row.message = message;
+		row.message = Validation::redact(message, row.config.streamKey);
 		applyRow(row);
 	}
 }
