@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`stk-multistream` is a native C++/Qt6 OBS Studio plugin. It adds a "Stream Toolkit Multistream" dock that sends the stream to extra destinations (Twitch, YouTube, Kick) alongside OBS's own **Start Streaming** button. It started from the official `obs-plugintemplate`; `cmake/`, `build-aux/` and `.github/` are mostly template code.
+`stk-multistream` is a native C++/Qt6 OBS Studio plugin. It adds a "STK Multistream" dock that sends the stream to extra destinations (Twitch, YouTube, Kick) alongside OBS's own **Start Streaming** button. It started from the official `obs-plugintemplate`; `cmake/`, `build-aux/` and `.github/` are mostly template code.
 
 ## Commands
 

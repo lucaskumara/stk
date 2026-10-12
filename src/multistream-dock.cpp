@@ -37,24 +37,21 @@ const char *GEAR_SVG_TEMPLATE =
 	"<circle cx='12' cy='12' r='2.5' stroke-width='2'/>"
 	"</svg>";
 
-QString dotStyle(ExtraStreams::State state)
+// Status text carries the state color now that the dot is gone. Idle keeps the theme's muted look.
+QString statusStyle(ExtraStreams::State state)
 {
-	const char *color = "#7a7a7a";
 	switch (state) {
 	case ExtraStreams::State::Connecting:
 	case ExtraStreams::State::Reconnecting:
-		color = "#e0b030";
-		break;
+		return QStringLiteral("color: #e0b030;");
 	case ExtraStreams::State::Live:
-		color = "#3fb950";
-		break;
+		return QStringLiteral("color: #3fb950;");
 	case ExtraStreams::State::Error:
-		color = "#e5484d";
-		break;
+		return QStringLiteral("color: #e5484d;");
 	case ExtraStreams::State::Idle:
 		break;
 	}
-	return QStringLiteral("background-color: %1; border-radius: 5px;").arg(color);
+	return QString();
 }
 
 QPixmap renderSvg(QSvgRenderer &renderer, int size, qreal devicePixelRatio)
@@ -134,12 +131,10 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 	rowsContainer_ = new QWidget(this);
 	auto *rowsLayout = new QVBoxLayout(rowsContainer_);
 	rowsLayout->setContentsMargins(0, 0, 0, 0);
+	// Tight, uniform rows like OBS's Scenes and Sources lists.
+	rowsLayout->setSpacing(2);
 	layout->addWidget(rowsContainer_);
 
-	hintLabel_ = new QLabel(this);
-	hintLabel_->setWordWrap(true);
-	hintLabel_->setEnabled(false);
-	layout->addWidget(hintLabel_);
 	layout->addStretch();
 
 	// Row lambdas capture indices, so the vector must never reallocate.
@@ -202,14 +197,13 @@ void MultistreamDock::addRow(const DestinationConfig &config)
 
 	const qreal dpr = rowsContainer_->devicePixelRatioF();
 
-	row.statusDot = new QFrame(rowsContainer_);
-	row.statusDot->setFixedSize(10, 10);
-
 	auto *logo = new QLabel(rowsContainer_);
 	logo->setFixedSize(LOGO_SIZE, LOGO_SIZE);
 	const QPixmap logoPixmap = loadLogo(config.id, dpr);
 	if (!logoPixmap.isNull())
 		logo->setPixmap(logoPixmap);
+	else
+		logo->hide(); // No logo file: don't reserve an empty slot.
 
 	row.statusLabel = new QLabel(rowsContainer_);
 	row.statusLabel->setEnabled(false);
@@ -218,7 +212,6 @@ void MultistreamDock::addRow(const DestinationConfig &config)
 	connect(row.toggle, &QCheckBox::toggled, this, [this, index](bool checked) {
 		rows_[index].config.enabled = checked;
 		saveSettings();
-		updateHint();
 	});
 
 	row.settingsButton = new QPushButton(rowsContainer_);
@@ -230,7 +223,7 @@ void MultistreamDock::addRow(const DestinationConfig &config)
 	auto *nameLabel = new QLabel(config.name, rowsContainer_);
 
 	auto *rowLayout = new QHBoxLayout();
-	rowLayout->addWidget(row.statusDot);
+	rowLayout->setContentsMargins(0, 0, 0, 0);
 	rowLayout->addWidget(logo);
 	rowLayout->addWidget(nameLabel, 1);
 	rowLayout->addWidget(row.statusLabel);
@@ -246,8 +239,6 @@ void MultistreamDock::applyRow(Row &row)
 {
 	row.isMain = !main_.platformId.isEmpty() && row.config.id == main_.platformId;
 	const bool configured = row.config.isConfigured();
-
-	row.statusDot->setStyleSheet(dotStyle(streamingActive_ ? row.state : ExtraStreams::State::Idle));
 
 	QString text;
 	QString tooltip;
@@ -275,6 +266,7 @@ void MultistreamDock::applyRow(Row &row)
 		text = QStringLiteral("Not set up");
 	}
 	row.statusLabel->setText(text);
+	row.statusLabel->setStyleSheet(statusStyle(streamingActive_ ? row.state : ExtraStreams::State::Idle));
 	row.statusLabel->setToolTip(tooltip);
 
 	const QSignalBlocker blocker(row.toggle);
@@ -298,26 +290,6 @@ void MultistreamDock::applyAllRows()
 {
 	for (Row &row : rows_)
 		applyRow(row);
-	updateHint();
-}
-
-void MultistreamDock::updateHint()
-{
-	int extras = 0;
-	for (const Row &row : rows_)
-		extras += (!row.isMain && row.config.enabled && row.config.isConfigured()) ? 1 : 0;
-
-	QString text;
-	if (!main_.hasKey)
-		text = QStringLiteral("No main stream set up. Choose a service in OBS Settings > Stream.");
-	else
-		text = QStringLiteral("Main stream: %1 (from OBS Settings > Stream).").arg(main_.displayName);
-
-	if (extras > 0)
-		text += QStringLiteral("\nStart Streaming also sends to %1 extra destination%2.")
-				.arg(extras)
-				.arg(extras == 1 ? "" : "s");
-	hintLabel_->setText(text);
 }
 
 void MultistreamDock::openSettings(size_t index)

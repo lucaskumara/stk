@@ -1,6 +1,6 @@
 # STK Multistream
 
-An OBS Studio plugin that adds a native **Stream Toolkit Multistream** dock for streaming to Twitch, YouTube and Kick at once.
+An OBS Studio plugin that adds a native **STK Multistream** dock for streaming to Twitch, YouTube and Kick at once.
 
 1. Set your main destination in OBS **Settings > Stream** as usual (Twitch or YouTube work best).
 2. In the dock, click the gear next to the other platforms and paste their stream keys.
@@ -31,7 +31,7 @@ Copy-Item "$src\stk-multistream.dll" "$dest\bin\64bit\"
 Copy-Item "$src\stk-multistream\*" "$dest\data\" -Recurse -Force
 ```
 
-Restart OBS, then open **Docks > Stream Toolkit Multistream**.
+Restart OBS, then open **Docks > STK Multistream**.
 
 ## Security notes
 

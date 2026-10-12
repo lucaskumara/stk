@@ -26,7 +26,6 @@ public:
 private:
 	struct Row {
 		DestinationConfig config;
-		QFrame *statusDot = nullptr;
 		QLabel *statusLabel = nullptr;
 		QCheckBox *toggle = nullptr;
 		QPushButton *settingsButton = nullptr;
@@ -44,7 +43,6 @@ private:
 	void addRow(const DestinationConfig &config);
 	void applyRow(Row &row);
 	void applyAllRows();
-	void updateHint();
 	void openSettings(size_t index);
 	void saveSettings();
 
@@ -56,7 +54,6 @@ private:
 
 	std::vector<Row> rows_;
 	QWidget *rowsContainer_;
-	QLabel *hintLabel_;
 	QTimer *pollTimer_;
 	QIcon gearIcon_;
 	ExtraStreams streams_;

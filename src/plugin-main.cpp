@@ -18,7 +18,7 @@ bool obs_module_load(void)
 void obs_module_post_load(void)
 {
 	// OBS takes ownership of the widget and manages its dock chrome and layout.
-	obs_frontend_add_dock_by_id(DOCK_ID, "Stream Toolkit Multistream", new MultistreamDock());
+	obs_frontend_add_dock_by_id(DOCK_ID, "STK Multistream", new MultistreamDock());
 }
 
 void obs_module_unload(void)
