@@ -5,6 +5,9 @@
 // Protects stream keys before they are written to disk.
 namespace SecretStore {
 
+// True when values are encrypted at rest on this platform (currently Windows only).
+bool isEncrypted();
+
 // Returns the text to write to disk, or an empty string if a non-empty secret could not be protected.
 // Failing closed means a broken keystore loses the key instead of leaking it.
 QString protect(const QString &plain);

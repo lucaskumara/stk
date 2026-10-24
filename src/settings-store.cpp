@@ -60,7 +60,7 @@ bool load(std::vector<DestinationConfig> &configs)
 			case SecretStore::Result::Ok:
 				break;
 			case SecretStore::Result::Legacy:
-				needsResave = true;
+				needsResave = SecretStore::isEncrypted();
 				break;
 			case SecretStore::Result::Failed:
 				obs_log(LOG_WARNING, "Could not decrypt the saved %s stream key; please enter it again",
@@ -96,6 +96,8 @@ void save(const std::vector<DestinationConfig> &configs)
 	QDir().mkpath(QFileInfo(path).absolutePath());
 
 	QSaveFile file(path);
+	// Owner-only before any content is written, so the file is never briefly readable by others.
+	file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
 	if (!file.open(QIODevice::WriteOnly)) {
 		obs_log(LOG_WARNING, "Could not write the settings file");
 		return;

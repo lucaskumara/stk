@@ -24,6 +24,10 @@ endif()
 if(ENABLE_QT)
   find_package(Qt6 COMPONENTS Widgets Core Svg)
   target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Core Qt6::Widgets Qt6::Svg)
+  target_compile_options(
+    ${CMAKE_PROJECT_NAME}
+    PRIVATE $<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-quoted-include-in-framework-header -Wno-comma>
+  )
   set_target_properties(
     ${CMAKE_PROJECT_NAME}
     PROPERTIES AUTOMOC ON AUTOUIC ON AUTORCC ON
@@ -49,8 +53,10 @@ target_sources(
     src/settings-store.hpp
 )
 
-# DPAPI, used to encrypt stream keys at rest.
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE crypt32)
+if(WIN32)
+  # DPAPI, used to encrypt stream keys at rest.
+  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE crypt32)
+endif()
 
 if(MSVC)
   # Control Flow Guard and extra runtime checks. /guard:cf can't be combined with Debug's /ZI.
