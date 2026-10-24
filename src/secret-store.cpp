@@ -2,7 +2,6 @@
 
 #include <QByteArray>
 
-#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -11,11 +10,8 @@
 #endif
 #include <windows.h>
 #include <wincrypt.h>
-#endif
 
 namespace SecretStore {
-
-#ifdef _WIN32
 
 namespace {
 
@@ -30,11 +26,6 @@ DATA_BLOB entropyBlob()
 }
 
 } // namespace
-
-bool isEncrypted()
-{
-	return true;
-}
 
 QString protect(const QString &plain)
 {
@@ -84,27 +75,5 @@ Result unprotect(const QString &stored, QString &plain)
 	LocalFree(output.pbData);
 	return Result::Ok;
 }
-
-#else
-
-// No OS keystore is wired up on this platform yet. The settings file is restricted to the current
-// user (see SettingsStore), which matches how OBS itself stores stream keys.
-bool isEncrypted()
-{
-	return false;
-}
-
-QString protect(const QString &plain)
-{
-	return plain;
-}
-
-Result unprotect(const QString &stored, QString &plain)
-{
-	plain = stored;
-	return Result::Ok;
-}
-
-#endif
 
 } // namespace SecretStore

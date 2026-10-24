@@ -67,9 +67,7 @@ DestinationSettingsDialog::DestinationSettingsDialog(const DestinationConfig &co
 				      : QStringLiteral("your <a href=\"%1\">%2 dashboard</a>").arg(config.keyLink, config.name);
 	auto *help = new QLabel(QStringLiteral("Copy the stream key%1 from %2. %3")
 					.arg(config.hasDefaultServer() ? QString() : QStringLiteral(" and server URL"), where,
-					     SecretStore::isEncrypted()
-						     ? QStringLiteral("The key is stored encrypted on this computer.")
-						     : QStringLiteral("The key is stored on this computer.")),
+					     QStringLiteral("The key is stored encrypted on this computer.")),
 				this);
 	help->setWordWrap(true);
 	help->setTextFormat(Qt::RichText);
