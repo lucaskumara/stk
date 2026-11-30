@@ -12,6 +12,7 @@ jobs:
         id: clang-format
         uses: ./.github/actions/run-clang-format
         with:
+          workingDirectory: ${{ github.workspace }}/stk-multistream
           failCondition: error
 
   gersemi:
@@ -24,4 +25,5 @@ jobs:
         id: gersemi
         uses: ./.github/actions/run-gersemi
         with:
+          workingDirectory: ${{ github.workspace }}/stk-multistream
           failCondition: error

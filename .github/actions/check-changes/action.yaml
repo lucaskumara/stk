@@ -19,6 +19,10 @@ inputs:
     description: git diff-filter string to use
     required: false
     default: ''
+  workingDirectory:
+    description: Only report changes below this directory, as paths relative to it
+    required: false
+    default: ${{ github.workspace }}
 outputs:
   hasChangedFiles:
     value: ${{ steps.checks.outputs.hasChangedFiles }}
@@ -32,6 +36,7 @@ runs:
     - name: Check For Changed Files ✅
       shell: bash
       id: checks
+      working-directory: ${{ inputs.workingDirectory }}
       env:
         GIT_BASE_REF: ${{ inputs.baseRef }}
         GIT_REF: ${{ inputs.ref }}
@@ -65,7 +70,7 @@ runs:
           esac
         fi
 
-        changes=($(git diff --name-only --diff-filter="${DIFF_FILTER}" ${GIT_BASE_REF} ${GIT_REF} -- ${{ inputs.checkGlob }}))
+        changes=($(git diff --name-only --relative --diff-filter="${DIFF_FILTER}" ${GIT_BASE_REF} ${GIT_REF} -- ${{ inputs.checkGlob }}))
 
         if (( ${#changes[@]} )); then
           file_string="${changes[*]}"
