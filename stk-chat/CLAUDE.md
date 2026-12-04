@@ -15,7 +15,7 @@ cmake --preset windows-x64
 cmake --build --preset windows-x64 --config RelWithDebInfo
 ```
 
-Configuring also builds `dock-ui/` into `data/dock/index.html` (git-ignored). Output lands in `build_x64/rundir/RelWithDebInfo/`. The README has the install commands.
+Configuring also builds `dock-ui/` into `data/dock/index.html` (git-ignored). Output lands in `build_x64/rundir/RelWithDebInfo/stk-chat/`, laid out as OBS 32+ installs it (`stk-chat.dll` plus `data/`, including the generated `manifest.json`); see stk-multistream's CLAUDE.md for why. The README has the install commands.
 
 To work on the dock UI alone, run `npm run dev` in `dock-ui/` (port 5179; `.claude/launch.json` at the repo root has it as `chat-dock-ui`). A mock OBS (`src/dev/`) answers the page's commands and can make the YouTube check find a stream, nothing, no channel or a network error. In dev the chat area shows a placeholder: the real chats only exist in OBS. `npm run check` type-checks.
 

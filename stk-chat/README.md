@@ -28,12 +28,12 @@ The first configure downloads the OBS sources, prebuilt deps and Qt6 (a few hund
 Close OBS, then copy the plugin into OBS's plugin folder:
 
 ```powershell
-$src = "build_x64\rundir\RelWithDebInfo"
 $dest = "$env:ProgramData\obs-studio\plugins\stk-chat"
-New-Item -ItemType Directory -Force "$dest\bin\64bit" | Out-Null
-Copy-Item "$src\stk-chat.dll" "$dest\bin\64bit\"
-Copy-Item -Recurse -Force "$src\stk-chat\*" "$dest\data\"
+New-Item -ItemType Directory -Force $dest | Out-Null
+Copy-Item -Recurse -Force "build_x64\rundir\RelWithDebInfo\stk-chat\*" $dest
 ```
+
+This is the OBS 32+ layout (`stk-chat\stk-chat.dll` plus `stk-chat\data\`), which needs OBS 32 or later. If an older install left a `bin` folder in there, delete it; OBS lists a plugin loaded from `bin\64bit` as "Legacy".
 
 Restart OBS, then open **Docks > STK Chat**. The dock needs OBS's browser support, which the standard Windows and macOS builds include.
 

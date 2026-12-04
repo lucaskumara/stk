@@ -15,11 +15,11 @@ cmake --preset windows-x64
 cmake --build --preset windows-x64 --config RelWithDebInfo
 ```
 
-Configuring also builds `dock-ui/` (`npm ci` the first time, then `npm run build`) into `data/dock/index.html` (git-ignored); editing `dock-ui/` re-runs configure on the next build. The first configure also downloads OBS sources, prebuilt deps and Qt into `.deps/` (hash-checked via `buildspec.json`). Both `build_x64/` and `.deps/` are git-ignored. Output lands in `build_x64/rundir/RelWithDebInfo/`: the DLL plus the `stk-multistream/` data folder holding `dock/index.html`.
+Configuring also builds `dock-ui/` (`npm ci` the first time, then `npm run build`) into `data/dock/index.html` (git-ignored); editing `dock-ui/` re-runs configure on the next build. The first configure also downloads OBS sources, prebuilt deps and Qt into `.deps/` (hash-checked via `buildspec.json`). Both `build_x64/` and `.deps/` are git-ignored. Output lands in `build_x64/rundir/RelWithDebInfo/stk-multistream/`, laid out as OBS installs it: `stk-multistream.dll` plus `data/` (`dock/index.html` and `manifest.json`).
 
 To work on the dock UI alone, run `npm run dev` in `dock-ui/` (port 5178; `.claude/launch.json` at the repo root has it as `multistream-dock-ui`). In dev mode a mock OBS (`src/dev/`) answers the page's commands through the same title transport, with a panel to switch the OBS service, start streaming and fail connections. `npm run check` type-checks.
 
-To try a build, close OBS first (it locks the loaded DLL), then copy the DLL to `%ProgramData%\obs-studio\plugins\stk-multistream\bin\64bit\` and the data folder to `...\stk-multistream\data\`. The README has the exact commands. Renaming the plugin means removing the old folder, or OBS loads both.
+To try a build, close OBS first (it locks the loaded DLL), then copy that folder's contents to `%ProgramData%\obs-studio\plugins\stk-multistream\`. The README has the exact commands. Use the OBS 32+ layout (DLL directly in the plugin folder): a DLL under `bin\64bit\` still loads but OBS's Plugin Manager marks it "Legacy". `data/manifest.json` is generated from `buildspec.json` (`cmake/common/manifest.json.in`) and gives the Plugin Manager the display name and version. Renaming the plugin means removing the old folder, or OBS loads both.
 
 There are no automated tests and, for now, no CI (the template's GitHub Actions were removed; restore them from `obs-plugintemplate` when needed). Format C++ with clang-format 19 (`.clang-format`) and CMake with gersemi (`.gersemirc`) before committing.
 

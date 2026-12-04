@@ -38,6 +38,7 @@
     },
     "name": "stk-chat",
     "displayName": "STK Chat",
+    "description": "Your Twitch, YouTube and Kick chats in one OBS dock.",
     "version": "0.1.0",
     "author": "Lucas",
     "website": "https://github.com/lucaskumara/stk",

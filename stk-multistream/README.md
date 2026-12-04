@@ -26,12 +26,12 @@ The first configure downloads the OBS sources, prebuilt deps and Qt6 (a few hund
 Close OBS, then copy the plugin into OBS's per-user plugin folder (no admin needed):
 
 ```powershell
-$src = "build_x64\rundir\RelWithDebInfo"
 $dest = "$env:ProgramData\obs-studio\plugins\stk-multistream"
-New-Item -ItemType Directory -Force "$dest\bin\64bit" | Out-Null
-Copy-Item "$src\stk-multistream.dll" "$dest\bin\64bit\"
-Copy-Item -Recurse -Force "$src\stk-multistream\*" "$dest\data\"
+New-Item -ItemType Directory -Force $dest | Out-Null
+Copy-Item -Recurse -Force "build_x64\rundir\RelWithDebInfo\stk-multistream\*" $dest
 ```
+
+This is the OBS 32+ layout (`stk-multistream\stk-multistream.dll` plus `stk-multistream\data\`), which needs OBS 32 or later. If an older install left a `bin` folder in there, delete it; OBS lists a plugin loaded from `bin\64bit` as "Legacy".
 
 Restart OBS, then open **Docks > STK Multistream**. The dock needs OBS's browser support, which the standard Windows and macOS builds include.
 
