@@ -19,6 +19,10 @@ The two plugins have the same shape: a C++ dock that hosts a bundled Svelte page
 
 Each project's `.gitignore` is an allowlist; the root `.gitignore` only covers OS junk, `.env` and `node_modules/`.
 
+## OBS plugin reference
+
+The OBS plugin docs (https://docs.obsproject.com/plugins) are the reference for writing OBS plugins. For OBS behaviour they don't cover (such as how the Plugin Manager loads plugins and labels them "Legacy"), read the OBS sources that configure downloads into `<project>/.deps/obs-studio-<version>/`, which match the version the plugins build against.
+
 ## Dock UI dev servers
 
 `.claude/launch.json` defines `multistream-dock-ui` (port 5178) and `chat-dock-ui` (port 5179), each running `npm run dev` in its `dock-ui/` against a mock OBS. Use these with the preview tools to check UI changes.
