@@ -17,7 +17,7 @@ cmake --build --preset windows-x64 --config RelWithDebInfo
 
 Configuring also builds `dock-ui/` (`npm ci` the first time, then `npm run build`) into `data/dock/index.html` (git-ignored); editing `dock-ui/` re-runs configure on the next build. The first configure also downloads OBS sources, prebuilt deps and Qt into `.deps/` (hash-checked via `buildspec.json`). Both `build_x64/` and `.deps/` are git-ignored. Output lands in `build_x64/rundir/RelWithDebInfo/`: the DLL plus the `stk-multistream/` data folder holding `dock/index.html`.
 
-To work on the dock UI alone, run `npm run dev` in `dock-ui/` (port 5178; `.claude/launch.json` at the repo root has it as `dock-ui`). In dev mode a mock OBS (`src/dev/`) answers the page's commands through the same title transport, with a panel to switch the OBS service, start streaming and fail connections. `npm run check` type-checks.
+To work on the dock UI alone, run `npm run dev` in `dock-ui/` (port 5178; `.claude/launch.json` at the repo root has it as `multistream-dock-ui`). In dev mode a mock OBS (`src/dev/`) answers the page's commands through the same title transport, with a panel to switch the OBS service, start streaming and fail connections. `npm run check` type-checks.
 
 To try a build, close OBS first (it locks the loaded DLL), then copy the DLL to `%ProgramData%\obs-studio\plugins\stk-multistream\bin\64bit\` and the data folder to `...\stk-multistream\data\`. The README has the exact commands. Renaming the plugin means removing the old folder, or OBS loads both.
 
