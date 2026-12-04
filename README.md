@@ -5,9 +5,10 @@ Tools for streamers, kept in one repository.
 | Folder | What it is |
 |---|---|
 | [stk-multistream](stk-multistream) | OBS Studio plugin that streams to several destinations at once (C++/Qt) |
+| [stk-chat](stk-chat) | OBS Studio plugin that shows your Twitch, YouTube and Kick chats in a dock (C++/Qt) |
 
 Each folder has its own README and is built on its own. Run its commands from inside that folder.
 
 ## License
 
-The plugin is licensed under [stk-multistream/LICENSE](stk-multistream/LICENSE).
+Each plugin is licensed under the LICENSE file in its folder.

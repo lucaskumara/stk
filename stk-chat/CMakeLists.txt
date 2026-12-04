@@ -1,0 +1,84 @@
+cmake_minimum_required(VERSION 3.28...3.30)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
+
+project(${_name} VERSION ${_version})
+
+option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" OFF)
+option(ENABLE_QT "Use Qt functionality" OFF)
+
+include(compilerconfig)
+include(defaults)
+include(helpers)
+
+add_library(${CMAKE_PROJECT_NAME} MODULE)
+
+find_package(libobs REQUIRED)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE OBS::libobs)
+
+if(ENABLE_FRONTEND_API)
+  find_package(obs-frontend-api REQUIRED)
+  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE OBS::obs-frontend-api)
+endif()
+
+if(ENABLE_QT)
+  find_package(Qt6 COMPONENTS Widgets Core)
+  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Core Qt6::Widgets)
+  target_compile_options(
+    ${CMAKE_PROJECT_NAME}
+    PRIVATE $<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-quoted-include-in-framework-header -Wno-comma>
+  )
+  set_target_properties(
+    ${CMAKE_PROJECT_NAME}
+    PROPERTIES AUTOMOC ON AUTOUIC ON AUTORCC ON
+  )
+endif()
+
+target_sources(
+  ${CMAKE_PROJECT_NAME}
+  PRIVATE
+    src/plugin-main.cpp
+    src/chat-dock.cpp
+    src/chat-dock.hpp
+    src/chat-platforms.hpp
+    src/settings-store.cpp
+    src/settings-store.hpp
+    src/youtube-live.cpp
+    src/youtube-live.hpp
+)
+
+# Finds a YouTube channel's live video (src/youtube-live.cpp). OBS ships libcurl itself.
+find_package(CURL REQUIRED)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE CURL::libcurl)
+
+# The dock page. dock-ui/ builds into data/dock/index.html, which ships in the plugin's data folder.
+# It builds while configuring so the page is in data/ before the data files are collected, and
+# editing dock-ui/ makes the next build configure (and so rebuild the page) again.
+set(_dock_ui "${CMAKE_CURRENT_SOURCE_DIR}/dock-ui")
+find_program(NPM_EXECUTABLE NAMES npm.cmd npm REQUIRED)
+if(NOT EXISTS "${_dock_ui}/node_modules")
+  execute_process(COMMAND "${NPM_EXECUTABLE}" ci WORKING_DIRECTORY "${_dock_ui}" COMMAND_ERROR_IS_FATAL ANY)
+endif()
+execute_process(COMMAND "${NPM_EXECUTABLE}" run build WORKING_DIRECTORY "${_dock_ui}" COMMAND_ERROR_IS_FATAL ANY)
+file(GLOB_RECURSE _dock_ui_sources "${_dock_ui}/src/*")
+set_property(
+  DIRECTORY
+  APPEND
+  PROPERTY
+    CMAKE_CONFIGURE_DEPENDS
+      ${_dock_ui_sources}
+      "${_dock_ui}/index.html"
+      "${_dock_ui}/package-lock.json"
+      "${_dock_ui}/vite.config.ts"
+)
+
+if(MSVC)
+  # Control Flow Guard and extra runtime checks. /guard:cf can't be combined with Debug's /ZI.
+  target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/guard:cf> /sdl)
+  target_link_options(
+    ${CMAKE_PROJECT_NAME}
+    PRIVATE $<$<NOT:$<CONFIG:Debug>>:/GUARD:CF> /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA
+  )
+endif()
+
+set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
