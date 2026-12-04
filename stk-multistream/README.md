@@ -1,9 +1,9 @@
 # STK Multistream
 
-An OBS Studio plugin that adds a native **STK Multistream** dock for streaming to Twitch, YouTube and Kick at once.
+An OBS Studio plugin that adds an **STK Multistream** dock for streaming to Twitch, YouTube and Kick at once. It works fully offline: the dock is a page bundled with the plugin, never loaded from the web.
 
-1. Set your main destination in OBS **Settings > Stream** as usual (Twitch or YouTube work best).
-2. In the dock, click the gear next to the other platforms and paste their stream keys.
+1. Set your main destination in OBS **Settings > Stream** as usual. If it's Twitch, YouTube or Kick, that row says "Configure in OBS settings"; any other service shows above the list.
+2. In the dock, click another platform's name to open it, paste its stream key (and, for Kick, its stream URL), and Save. Use the switch to turn it on or off, the lock to stop accidental changes, and drag the handle to reorder.
 3. Press OBS's normal **Start Streaming**. The extra destinations start and stop with it.
 
 Extra destinations reuse the main stream's encoder, so there is no added CPU or GPU load, only extra upload bandwidth.
@@ -12,7 +12,7 @@ Extra destinations reuse the main stream's encoder, so there is no added CPU or 
 
 Run these from the `stk-multistream` folder.
 
-Requirements: Visual Studio 2022 (with the "Desktop development with C++" workload) and CMake 3.28+.
+Requirements: Visual Studio 2026 (with the "Desktop development with C++" workload), CMake 4.2+ and Node.js (configuring builds the dock page in `dock-ui/`).
 
 ```powershell
 cmake --preset windows-x64
@@ -30,19 +30,20 @@ $src = "build_x64\rundir\RelWithDebInfo"
 $dest = "$env:ProgramData\obs-studio\plugins\stk-multistream"
 New-Item -ItemType Directory -Force "$dest\bin\64bit" | Out-Null
 Copy-Item "$src\stk-multistream.dll" "$dest\bin\64bit\"
+Copy-Item -Recurse -Force "$src\stk-multistream\*" "$dest\data\"
 ```
 
-Restart OBS, then open **Docks > STK Multistream**.
+Restart OBS, then open **Docks > STK Multistream**. The dock needs OBS's browser support, which the standard Windows and macOS builds include.
 
 ## Security notes
 
-- **Stream keys are encrypted at rest** on Windows with DPAPI, tied to your Windows user. They are never logged or shown in the dock, and the key field hides itself again 10 seconds after "Show".
+- **Stream keys are encrypted at rest** on Windows with DPAPI, tied to your Windows user. They are never logged and never sent to the dock page: a saved key shows only as dots, and an untouched field keeps the saved value.
 - On macOS and Linux keys are not yet encrypted; the settings file is restricted to the current user, as OBS does for its own keys.
-- Server URLs must be `rtmp://` or `rtmps://`, and keys can't contain spaces or control characters. The settings dialog warns when a custom address is unencrypted `rtmp://`.
+- Server URLs must be `rtmp://` or `rtmps://`, and keys can't contain spaces or control characters.
+- The dock page is a local file with a Content Security Policy that blocks all network access. It talks to the plugin only through its own browser panel, so no other program or web page can reach it.
 - Twitch's default ingest is plain `rtmp://`, so its key is sent unencrypted. That is a Twitch limitation, the same as OBS itself.
-- The plugin is built with DEP, ASLR and Control Flow Guard, and CI actions are pinned to exact commits.
+- The plugin is built with DEP, ASLR and Control Flow Guard.
 
 ## Known limits
 
 - Twitch **Enhanced Broadcasting** (multiple video encodes) can't be shared; the dock shows an error asking you to turn it off.
-- Optional platform logos can be added as `twitch`, `youtube` and `kick` (`.svg` or `.png`, under 512 KB) in the plugin's `data/icons` folder.

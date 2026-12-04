@@ -1,108 +1,55 @@
 #include "multistream-dock.hpp"
 
-#include <QCheckBox>
-#include <QEvent>
+#include <QDesktopServices>
 #include <QFileInfo>
-#include <QFrame>
-#include <QHBoxLayout>
-#include <QIcon>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QLabel>
-#include <QPainter>
-#include <QPixmap>
-#include <QPushButton>
-#include <QSignalBlocker>
-#include <QSvgRenderer>
+#include <QSet>
 #include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <obs-module.h>
 #include <plugin-support.h>
 
-#include "destination-settings-dialog.hpp"
 #include "settings-store.hpp"
+#include "third-party/browser-panel.hpp"
 
 namespace {
 
-constexpr int LOGO_SIZE = 20;
-constexpr int GEAR_ICON_SIZE = 16;
 constexpr int MAIN_SERVICE_POLL_MS = 2000;
-// Logos are a few KB; refuse anything big rather than hand it to an image decoder.
-constexpr qint64 MAX_LOGO_BYTES = 512 * 1024;
+constexpr int BROWSER_INIT_POLL_MS = 50;
+constexpr const char *TITLE_PREFIX = "stk:";
+// The longest real command is a save with a key and URL at their limits, well under this.
+constexpr int MAX_COMMAND_LENGTH = 8 * 1024;
 
-// A plain cog: a toothed ring (dashed stroke) around a hollow center.
-const char *GEAR_SVG_TEMPLATE =
-	"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%1'>"
-	"<circle cx='12' cy='12' r='9' stroke-width='3' stroke-dasharray='1.77 1.77'/>"
-	"<circle cx='12' cy='12' r='6.5' stroke-width='2.5'/>"
-	"<circle cx='12' cy='12' r='2.5' stroke-width='2'/>"
-	"</svg>";
-
-// Status text carries the state color now that the dot is gone. Idle keeps the theme's muted look.
-QString statusStyle(ExtraStreams::State state)
+QString stateName(ExtraStreams::State state)
 {
 	switch (state) {
 	case ExtraStreams::State::Connecting:
-	case ExtraStreams::State::Reconnecting:
-		return QStringLiteral("color: #e0b030;");
+		return QStringLiteral("connecting");
 	case ExtraStreams::State::Live:
-		return QStringLiteral("color: #3fb950;");
+		return QStringLiteral("live");
+	case ExtraStreams::State::Reconnecting:
+		return QStringLiteral("reconnecting");
 	case ExtraStreams::State::Error:
-		return QStringLiteral("color: #e5484d;");
+		return QStringLiteral("error");
 	case ExtraStreams::State::Idle:
 		break;
 	}
-	return QString();
+	return QStringLiteral("idle");
 }
 
-QPixmap renderSvg(QSvgRenderer &renderer, int size, qreal devicePixelRatio)
+std::string pageUrlString(const QString &file)
 {
-	QPixmap pixmap(QSize(size, size) * devicePixelRatio);
-	pixmap.fill(Qt::transparent);
-	pixmap.setDevicePixelRatio(devicePixelRatio);
-
-	QPainter painter(&pixmap);
-	renderer.render(&painter, QRectF(0, 0, size, size));
-	return pixmap;
+	return QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded).toStdString();
 }
 
-QIcon makeGearIcon(const QColor &color, qreal devicePixelRatio)
+// Strips whitespace a paste may carry; Validation rejects anything else unusual.
+QString pastedValue(const QJsonValue &value)
 {
-	const QByteArray svg = QString::fromLatin1(GEAR_SVG_TEMPLATE).arg(color.name()).toUtf8();
-	QSvgRenderer renderer(svg);
-	return QIcon(renderSvg(renderer, GEAR_ICON_SIZE, devicePixelRatio));
-}
-
-// Looks for <plugin data>/icons/<name>.svg, then .png. Returns a null pixmap if neither exists.
-QPixmap loadLogo(const QString &name, qreal devicePixelRatio)
-{
-	for (const char *ext : {"svg", "png"}) {
-		const QByteArray relative = QStringLiteral("icons/%1.%2").arg(name, ext).toUtf8();
-		char *path = obs_module_file(relative.constData());
-		if (!path)
-			continue;
-
-		const QString filePath = QString::fromUtf8(path);
-		bfree(path);
-
-		if (QFileInfo(filePath).size() > MAX_LOGO_BYTES)
-			continue;
-
-		if (QString::fromLatin1(ext) == "svg") {
-			QSvgRenderer renderer(filePath);
-			if (renderer.isValid())
-				return renderSvg(renderer, LOGO_SIZE, devicePixelRatio);
-			continue;
-		}
-
-		QPixmap pixmap(filePath);
-		if (!pixmap.isNull()) {
-			pixmap = pixmap.scaled(QSize(LOGO_SIZE, LOGO_SIZE) * devicePixelRatio, Qt::KeepAspectRatio,
-					       Qt::SmoothTransformation);
-			pixmap.setDevicePixelRatio(devicePixelRatio);
-			return pixmap;
-		}
-	}
-	return QPixmap();
+	return value.toString().trimmed();
 }
 
 } // namespace
@@ -124,23 +71,22 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 	if (needsResave)
 		SettingsStore::save(configs);
 
-	gearIcon_ = makeGearIcon(palette().buttonText().color(), devicePixelRatioF());
+	for (const DestinationConfig &config : configs) {
+		Row row;
+		row.config = config;
+		rows_.push_back(row);
+	}
 
 	auto *layout = new QVBoxLayout(this);
-
-	rowsContainer_ = new QWidget(this);
-	auto *rowsLayout = new QVBoxLayout(rowsContainer_);
-	rowsLayout->setContentsMargins(0, 0, 0, 0);
-	// Tight, uniform rows like OBS's Scenes and Sources lists.
-	rowsLayout->setSpacing(2);
-	layout->addWidget(rowsContainer_);
-
-	layout->addStretch();
-
-	// Row lambdas capture indices, so the vector must never reallocate.
-	rows_.reserve(configs.size());
-	for (const DestinationConfig &config : configs)
-		addRow(config);
+	layout->setContentsMargins(0, 0, 0, 0);
+	if (!createPage()) {
+		auto *notice = new QLabel(QStringLiteral("STK Multistream needs OBS's browser support (obs-browser), "
+							 "which isn't available in this copy of OBS."),
+					  this);
+		notice->setWordWrap(true);
+		notice->setMargin(12);
+		layout->addWidget(notice);
+	}
 
 	connect(&streams_, &ExtraStreams::stateChanged, this, &MultistreamDock::onExtraState);
 
@@ -163,151 +109,220 @@ MultistreamDock::~MultistreamDock()
 	obs_frontend_remove_event_callback(frontendCallback, this);
 }
 
-void MultistreamDock::showEvent(QShowEvent *event)
+bool MultistreamDock::createPage()
 {
-	QWidget::showEvent(event);
-	refreshMainService();
-}
+	// Kept for the life of OBS, as OBS keeps its own: the browser widgets come from it.
+	static QCef *cef = obs_browser_init_panel();
+	if (!cef)
+		return false;
 
-void MultistreamDock::changeEvent(QEvent *event)
-{
-	QWidget::changeEvent(event);
-
-	// The gear is drawn in the theme's text color, so redraw it when the user switches themes.
-	if (event->type() == QEvent::PaletteChange) {
-		gearIcon_ = makeGearIcon(palette().buttonText().color(), devicePixelRatioF());
-		for (Row &row : rows_)
-			row.settingsButton->setIcon(gearIcon_);
+	char *path = obs_module_file("dock/index.html");
+	if (!path) {
+		obs_log(LOG_WARNING, "The dock page (data/dock/index.html) is missing from the plugin");
+		return false;
 	}
-}
+	// Always the bundled page on disk: it is never loaded from the network.
+	pageFile_ = QString::fromUtf8(path);
+	bfree(path);
 
-void MultistreamDock::frontendCallback(enum obs_frontend_event event, void *data)
-{
-	auto *dock = static_cast<MultistreamDock *>(data);
-	QMetaObject::invokeMethod(
-		dock, [dock, event] { dock->onFrontendEvent(event); }, Qt::QueuedConnection);
-}
+	// Safe to call more than once. Browser start-up finishes in the background; waiting for it here
+	// could block the UI thread CEF itself needs on some platforms, so check back until it's ready.
+	cef->init_browser();
+	auto *waitTimer = new QTimer(this);
+	connect(waitTimer, &QTimer::timeout, this, [this, waitTimer] {
+		if (!cef->initialized())
+			return;
+		waitTimer->deleteLater();
 
-void MultistreamDock::addRow(const DestinationConfig &config)
-{
-	const size_t index = rows_.size();
-
-	Row row;
-	row.config = config;
-
-	const qreal dpr = rowsContainer_->devicePixelRatioF();
-
-	auto *logo = new QLabel(rowsContainer_);
-	logo->setFixedSize(LOGO_SIZE, LOGO_SIZE);
-	const QPixmap logoPixmap = loadLogo(config.id, dpr);
-	if (!logoPixmap.isNull())
-		logo->setPixmap(logoPixmap);
-	else
-		logo->hide(); // No logo file: don't reserve an empty slot.
-
-	row.statusLabel = new QLabel(rowsContainer_);
-	row.statusLabel->setEnabled(false);
-
-	row.toggle = new QCheckBox(rowsContainer_);
-	connect(row.toggle, &QCheckBox::toggled, this, [this, index](bool checked) {
-		rows_[index].config.enabled = checked;
-		saveSettings();
-	});
-
-	row.settingsButton = new QPushButton(rowsContainer_);
-	row.settingsButton->setIcon(gearIcon_);
-	row.settingsButton->setIconSize(QSize(GEAR_ICON_SIZE, GEAR_ICON_SIZE));
-	row.settingsButton->setFixedSize(32, 28);
-	connect(row.settingsButton, &QPushButton::clicked, this, [this, index] { openSettings(index); });
-
-	auto *nameLabel = new QLabel(config.name, rowsContainer_);
-
-	auto *rowLayout = new QHBoxLayout();
-	rowLayout->setContentsMargins(0, 0, 0, 0);
-	rowLayout->addWidget(logo);
-	rowLayout->addWidget(nameLabel, 1);
-	rowLayout->addWidget(row.statusLabel);
-	rowLayout->addWidget(row.toggle);
-	rowLayout->addWidget(row.settingsButton);
-	static_cast<QVBoxLayout *>(rowsContainer_->layout())->addLayout(rowLayout);
-
-	rows_.push_back(row);
-	applyRow(rows_.back());
-}
-
-void MultistreamDock::applyRow(Row &row)
-{
-	row.isMain = !main_.platformId.isEmpty() && row.config.id == main_.platformId;
-	const bool configured = row.config.isConfigured();
-
-	QString text;
-	QString tooltip;
-	if (streamingActive_ && row.state != ExtraStreams::State::Idle) {
-		switch (row.state) {
-		case ExtraStreams::State::Connecting:
-			text = QStringLiteral("Connecting...");
-			break;
-		case ExtraStreams::State::Live:
-			text = QStringLiteral("Live");
-			break;
-		case ExtraStreams::State::Reconnecting:
-			text = QStringLiteral("Reconnecting...");
-			break;
-		case ExtraStreams::State::Error:
-			text = QStringLiteral("Error");
-			tooltip = row.message;
-			break;
-		case ExtraStreams::State::Idle:
-			break;
+		page_ = cef->create_widget(this, pageUrlString(pageFile_), nullptr);
+		if (!page_) {
+			obs_log(LOG_WARNING, "Could not create the dock's browser panel");
+			return;
 		}
-	} else if (row.isMain || configured) {
-		text = QStringLiteral("Ready");
-	} else {
-		text = QStringLiteral("Not set up");
-	}
-	row.statusLabel->setText(text);
-	row.statusLabel->setStyleSheet(statusStyle(streamingActive_ ? row.state : ExtraStreams::State::Idle));
-	row.statusLabel->setToolTip(tooltip);
-
-	const QSignalBlocker blocker(row.toggle);
-	if (row.isMain) {
-		// The main stream always goes out through OBS's own settings.
-		row.toggle->setChecked(true);
-		row.toggle->setEnabled(false);
-		row.toggle->setToolTip(QStringLiteral("Streams with your OBS settings"));
-		row.settingsButton->setEnabled(false);
-		row.settingsButton->setToolTip(QStringLiteral("Set up in OBS Settings > Stream"));
-	} else {
-		row.toggle->setChecked(configured && row.config.enabled);
-		row.toggle->setEnabled(configured && !streamingActive_);
-		row.toggle->setToolTip(configured ? QString() : QStringLiteral("Add a stream key first"));
-		row.settingsButton->setEnabled(!streamingActive_);
-		row.settingsButton->setToolTip(QStringLiteral("%1 settings").arg(row.config.name));
-	}
+		// String-based connections: QCefWidget's meta-object lives in obs-browser, not in this plugin.
+		connect(page_, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
+		connect(page_, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
+		layout()->addWidget(page_);
+	});
+	waitTimer->start(BROWSER_INIT_POLL_MS);
+	return true;
 }
 
-void MultistreamDock::applyAllRows()
+void MultistreamDock::onPageUrl(const QString &url)
 {
-	for (Row &row : rows_)
-		applyRow(row);
+	// The page has no links of its own, so anywhere else got there by accident: go back. CEF reports
+	// the address percent-encoded, so compare files, not strings.
+	const QUrl current(url);
+	if (current.isEmpty() || current.scheme() == QLatin1String("about"))
+		return;
+	if (current.isLocalFile() && QFileInfo(current.toLocalFile()) == QFileInfo(pageFile_))
+		return;
+	pageReady_ = false;
+	page_->setURL(pageUrlString(pageFile_));
 }
 
-void MultistreamDock::openSettings(size_t index)
+void MultistreamDock::sendToPage(const QJsonObject &message)
 {
-	Row &row = rows_[index];
-	const bool wasConfigured = row.config.isConfigured();
+	if (!page_)
+		return;
+	const QByteArray json = QJsonDocument(message).toJson(QJsonDocument::Compact);
+	page_->executeJavaScript("window.stkReceive && window.stkReceive(" + json.toStdString() + ");");
+}
 
-	DestinationSettingsDialog dialog(row.config, this);
-	if (dialog.exec() != QDialog::Accepted)
+void MultistreamDock::pushState()
+{
+	if (!pageReady_)
 		return;
 
-	row.config = dialog.config();
-	// A newly set-up destination starts out switched on.
-	if (!wasConfigured && row.config.isConfigured())
-		row.config.enabled = true;
+	QJsonArray platforms;
+	for (const Row &row : rows_) {
+		const bool configured = row.config.isConfigured();
+		platforms.append(QJsonObject{
+			{"id", row.config.id},
+			{"name", row.config.name},
+			{"enabled", configured && row.config.enabled},
+			{"configured", configured},
+			{"locked", row.config.locked},
+			{"needsServer", !row.config.hasDefaultServer()},
+			{"state", stateName(streamingActive_ ? row.state : ExtraStreams::State::Idle)},
+			{"message", row.message},
+		});
+	}
 
+	const QJsonObject state{
+		{"streaming", streamingActive_},
+		{"main",
+		 QJsonObject{
+			 {"platformId", main_.platformId.isEmpty() ? QJsonValue() : QJsonValue(main_.platformId)},
+			 {"displayName", main_.displayName},
+		 }},
+		{"platforms", platforms},
+	};
+	sendToPage(QJsonObject{{"type", "state"}, {"state", state}});
+}
+
+void MultistreamDock::onPageTitle(const QString &title)
+{
+	// Only the page's own commands; its plain title and anything malformed are ignored.
+	if (!title.startsWith(QLatin1String(TITLE_PREFIX)) || title.size() > MAX_COMMAND_LENGTH)
+		return;
+
+	const QJsonObject command =
+		QJsonDocument::fromJson(title.mid(QLatin1String(TITLE_PREFIX).size()).toUtf8()).object();
+	const QJsonValue seq = command.value("seq");
+	if (!seq.isDouble())
+		return;
+
+	const QString problem = handleCommand(command);
+	QJsonObject ack{{"type", "ack"}, {"seq", seq}};
+	if (!problem.isEmpty())
+		ack.insert("error", problem);
+	sendToPage(ack);
+	pushState();
+}
+
+MultistreamDock::Row *MultistreamDock::findRow(const QString &id)
+{
+	for (Row &row : rows_) {
+		if (row.config.id == id)
+			return &row;
+	}
+	return nullptr;
+}
+
+QString MultistreamDock::handleCommand(const QJsonObject &command)
+{
+	const QString type = command.value("type").toString();
+	if (type == "ready") {
+		pageReady_ = true;
+		return QString();
+	}
+	if (type == "setOrder")
+		return streamingActive_ ? QStringLiteral("Stop streaming to change this.")
+					: setOrder(command.value("order").toArray());
+
+	Row *row = findRow(command.value("id").toString());
+	if (!row)
+		return QStringLiteral("Unknown platform.");
+
+	if (type == "openKeyPage") {
+		// keyLink comes from PLATFORMS, never from the page.
+		QDesktopServices::openUrl(QUrl(row->config.keyLink));
+		return QString();
+	}
+
+	if (streamingActive_)
+		return QStringLiteral("Stop streaming to change this.");
+	if (row->isMain)
+		return QStringLiteral("This platform is set up in OBS Settings > Stream.");
+
+	if (type == "setLocked") {
+		row->config.locked = command.value("locked").toBool();
+		saveSettings();
+		return QString();
+	}
+
+	if (row->config.locked)
+		return QStringLiteral("Unlock %1 first.").arg(row->config.name);
+
+	if (type == "setEnabled") {
+		if (!row->config.isConfigured())
+			return QStringLiteral("Add a stream key first.");
+		row->config.enabled = command.value("enabled").toBool();
+		saveSettings();
+		return QString();
+	}
+	if (type == "save")
+		return saveDestination(*row, command);
+
+	return QStringLiteral("Unknown command.");
+}
+
+QString MultistreamDock::setOrder(const QJsonArray &order)
+{
+	// Must name every platform exactly once.
+	QSet<QString> seen;
+	std::vector<Row> reordered;
+	for (const QJsonValue &value : order) {
+		const QString id = value.toString();
+		Row *row = findRow(id);
+		if (!row || seen.contains(id))
+			return QStringLiteral("Unknown platform.");
+		seen.insert(id);
+		reordered.push_back(*row);
+	}
+	if (reordered.size() != rows_.size())
+		return QStringLiteral("Unknown platform.");
+
+	rows_ = std::move(reordered);
 	saveSettings();
-	applyAllRows();
+	return QString();
+}
+
+QString MultistreamDock::saveDestination(Row &row, const QJsonObject &command)
+{
+	// A field the page leaves out keeps the saved value; the page never has the saved values.
+	DestinationConfig candidate = row.config;
+	if (command.contains("streamKey"))
+		candidate.streamKey = pastedValue(command.value("streamKey"));
+	if (command.contains("serverUrl") && !candidate.hasDefaultServer())
+		candidate.serverUrl = pastedValue(command.value("serverUrl"));
+
+	if (!candidate.hasDefaultServer()) {
+		const QString problem = Validation::checkServerUrl(candidate.serverUrl);
+		if (!problem.isEmpty())
+			return problem;
+	}
+	const QString problem = Validation::checkStreamKey(candidate.streamKey);
+	if (!problem.isEmpty())
+		return problem;
+
+	// A newly set-up destination starts out switched on.
+	if (!row.config.isConfigured())
+		candidate.enabled = true;
+	row.config = candidate;
+	saveSettings();
+	return QString();
 }
 
 void MultistreamDock::saveSettings()
@@ -318,9 +333,21 @@ void MultistreamDock::saveSettings()
 	SettingsStore::save(configs);
 }
 
+void MultistreamDock::showEvent(QShowEvent *event)
+{
+	QWidget::showEvent(event);
+	refreshMainService();
+}
+
+void MultistreamDock::frontendCallback(enum obs_frontend_event event, void *data)
+{
+	auto *dock = static_cast<MultistreamDock *>(data);
+	QMetaObject::invokeMethod(dock, [dock, event] { dock->onFrontendEvent(event); }, Qt::QueuedConnection);
+}
+
 void MultistreamDock::refreshMainService()
 {
-	// The main service can't change mid-stream, and rows show live state then.
+	// The main service can't change mid-stream.
 	if (streamingActive_)
 		return;
 
@@ -329,7 +356,9 @@ void MultistreamDock::refreshMainService()
 		return;
 
 	main_ = latest;
-	applyAllRows();
+	for (Row &row : rows_)
+		row.isMain = !main_.platformId.isEmpty() && row.config.id == main_.platformId;
+	pushState();
 }
 
 void MultistreamDock::setMainState(ExtraStreams::State state)
@@ -364,12 +393,12 @@ void MultistreamDock::onFrontendEvent(int event)
 		refreshMainService();
 		streamingActive_ = true;
 		setMainState(ExtraStreams::State::Connecting);
-		applyAllRows();
+		pushState();
 		break;
 	case OBS_FRONTEND_EVENT_STREAMING_STARTED:
 		setMainState(ExtraStreams::State::Live);
 		startExtras();
-		applyAllRows();
+		pushState();
 		break;
 	case OBS_FRONTEND_EVENT_STREAMING_STOPPING:
 		streams_.stop();
@@ -383,7 +412,7 @@ void MultistreamDock::onFrontendEvent(int event)
 		}
 		main_.signature.clear();
 		refreshMainService();
-		applyAllRows();
+		pushState();
 		break;
 	case OBS_FRONTEND_EVENT_PROFILE_CHANGED:
 	case OBS_FRONTEND_EVENT_FINISHED_LOADING:
@@ -400,11 +429,11 @@ void MultistreamDock::onFrontendEvent(int event)
 
 void MultistreamDock::onExtraState(const QString &id, ExtraStreams::State state, const QString &message)
 {
-	for (Row &row : rows_) {
-		if (row.config.id != id)
-			continue;
-		row.state = state;
-		row.message = Validation::redact(message, row.config.streamKey);
-		applyRow(row);
-	}
+	Row *row = findRow(id);
+	if (!row)
+		return;
+	row->state = state;
+	// Error text from a remote server could echo back what we sent it.
+	row->message = Validation::redact(Validation::redact(message, row->config.streamKey), row->config.serverUrl);
+	pushState();
 }

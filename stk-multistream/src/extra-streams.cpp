@@ -54,7 +54,8 @@ void ExtraStreams::start(const std::vector<DestinationConfig> &targets)
 
 	if (multitrack) {
 		failAll(targets,
-			QStringLiteral("Turn off Enhanced Broadcasting in Settings > Stream to use extra destinations."));
+			QStringLiteral(
+				"Turn off Enhanced Broadcasting in Settings > Stream to use extra destinations."));
 	} else if (!videoEncoder || !audioEncoder) {
 		failAll(targets, QStringLiteral("The main stream has no encoder to share."));
 	} else {

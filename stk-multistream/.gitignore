@@ -2,10 +2,10 @@
 /*
 
 # Except for default project files
-!/.github
 !/build-aux
 !/cmake
 !/data
+!/dock-ui
 !/src
 !.clang-format
 !.gersemirc
@@ -16,6 +16,9 @@
 !LICENSE
 !README.md
 !CLAUDE.md
+
+# Built from dock-ui/ by `npm run build`
+/data/dock/
 
 # Exclude lock files
 *.lock.json

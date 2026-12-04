@@ -44,15 +44,18 @@ bool load(std::vector<DestinationConfig> &configs)
 		return false;
 
 	bool needsResave = false;
+	// Entries are saved in the user's order; matching configs move to the front in that order.
+	std::vector<DestinationConfig> ordered;
 	const QJsonArray saved = QJsonDocument::fromJson(file.readAll()).object().value("destinations").toArray();
 	for (const QJsonValue &value : saved) {
 		const QJsonObject entry = value.toObject();
-		for (DestinationConfig &config : configs) {
+		for (auto it = configs.begin(); it != configs.end(); ++it) {
+			DestinationConfig &config = *it;
 			if (config.id != entry.value("id").toString())
 				continue;
 
 			config.enabled = entry.value("enabled").toBool();
-			config.customServer = entry.value("customServer").toBool();
+			config.locked = entry.value("locked").toBool();
 			config.serverUrl = clipped(entry.value("serverUrl").toString());
 
 			QString key;
@@ -69,8 +72,13 @@ bool load(std::vector<DestinationConfig> &configs)
 				break;
 			}
 			config.streamKey = key;
+			ordered.push_back(std::move(config));
+			configs.erase(it);
+			break;
 		}
 	}
+	ordered.insert(ordered.end(), configs.begin(), configs.end());
+	configs = std::move(ordered);
 	return needsResave;
 }
 
@@ -86,7 +94,7 @@ void save(const std::vector<DestinationConfig> &configs)
 		destinations.append(QJsonObject{
 			{"id", config.id},
 			{"enabled", config.enabled},
-			{"customServer", config.customServer},
+			{"locked", config.locked},
 			{"serverUrl", config.serverUrl},
 			{"streamKey", protectedKey},
 		});

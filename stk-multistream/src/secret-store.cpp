@@ -26,7 +26,8 @@ const QString PREFIX = QStringLiteral("dpapi:");
 DATA_BLOB entropyBlob()
 {
 	static const char ENTROPY[] = "stk-multistream/stream-key/v1";
-	return DATA_BLOB{static_cast<DWORD>(sizeof(ENTROPY) - 1), reinterpret_cast<BYTE *>(const_cast<char *>(ENTROPY))};
+	return DATA_BLOB{static_cast<DWORD>(sizeof(ENTROPY) - 1),
+			 reinterpret_cast<BYTE *>(const_cast<char *>(ENTROPY))};
 }
 
 } // namespace

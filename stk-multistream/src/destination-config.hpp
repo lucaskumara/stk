@@ -42,7 +42,8 @@ inline QString checkStreamKey(const QString &key)
 	if (key.size() > MAX_KEY_LENGTH)
 		return QStringLiteral("That stream key is too long.");
 	if (hasUnsafeCharacters(key))
-		return QStringLiteral("The stream key can't contain spaces or special characters. Try copying it again.");
+		return QStringLiteral(
+			"The stream key can't contain spaces or special characters. Try copying it again.");
 	return QString();
 }
 
@@ -80,18 +81,17 @@ struct DestinationConfig {
 	QString defaultServer;
 	QString keyLink;
 	bool enabled = false;
-	bool customServer = false;
+	// Locked in the dock so it can't be switched or edited by accident.
+	bool locked = false;
+	// Only used when the platform has no default server (Kick).
 	QString serverUrl;
 	QString streamKey;
 
 	bool hasDefaultServer() const { return !defaultServer.isEmpty(); }
 
-	QString effectiveServer() const
-	{
-		return (customServer || !hasDefaultServer()) ? serverUrl : defaultServer;
-	}
+	QString effectiveServer() const { return hasDefaultServer() ? defaultServer : serverUrl; }
 
-	// Checked here rather than only in the dialog so a hand-edited settings file can't be used either.
+	// Checked here rather than only when saving so a hand-edited settings file can't be used either.
 	bool isConfigured() const
 	{
 		return Validation::checkStreamKey(streamKey).isEmpty() &&

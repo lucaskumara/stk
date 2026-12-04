@@ -22,8 +22,8 @@ if(ENABLE_FRONTEND_API)
 endif()
 
 if(ENABLE_QT)
-  find_package(Qt6 COMPONENTS Widgets Core Svg)
-  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Core Qt6::Widgets Qt6::Svg)
+  find_package(Qt6 COMPONENTS Widgets Core)
+  target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Core Qt6::Widgets)
   target_compile_options(
     ${CMAKE_PROJECT_NAME}
     PRIVATE $<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-quoted-include-in-framework-header -Wno-comma>
@@ -40,8 +40,6 @@ target_sources(
     src/plugin-main.cpp
     src/multistream-dock.cpp
     src/multistream-dock.hpp
-    src/destination-settings-dialog.cpp
-    src/destination-settings-dialog.hpp
     src/destination-config.hpp
     src/extra-streams.cpp
     src/extra-streams.hpp
@@ -51,6 +49,27 @@ target_sources(
     src/secret-store.hpp
     src/settings-store.cpp
     src/settings-store.hpp
+)
+
+# The dock page. dock-ui/ builds into data/dock/index.html, which ships in the plugin's data folder.
+# It builds while configuring so the page is in data/ before the data files are collected, and
+# editing dock-ui/ makes the next build configure (and so rebuild the page) again.
+set(_dock_ui "${CMAKE_CURRENT_SOURCE_DIR}/dock-ui")
+find_program(NPM_EXECUTABLE NAMES npm.cmd npm REQUIRED)
+if(NOT EXISTS "${_dock_ui}/node_modules")
+  execute_process(COMMAND "${NPM_EXECUTABLE}" ci WORKING_DIRECTORY "${_dock_ui}" COMMAND_ERROR_IS_FATAL ANY)
+endif()
+execute_process(COMMAND "${NPM_EXECUTABLE}" run build WORKING_DIRECTORY "${_dock_ui}" COMMAND_ERROR_IS_FATAL ANY)
+file(GLOB_RECURSE _dock_ui_sources "${_dock_ui}/src/*")
+set_property(
+  DIRECTORY
+  APPEND
+  PROPERTY
+    CMAKE_CONFIGURE_DEPENDS
+      ${_dock_ui_sources}
+      "${_dock_ui}/index.html"
+      "${_dock_ui}/package-lock.json"
+      "${_dock_ui}/vite.config.ts"
 )
 
 if(WIN32)
