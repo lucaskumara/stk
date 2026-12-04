@@ -7,6 +7,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `stk-multistream/`: OBS Studio plugin (C++/Qt). Read `stk-multistream/CLAUDE.md` before working on it.
 - `stk-chat/`: OBS Studio plugin (C++/Qt) showing platform chats in a dock. Read `stk-chat/CLAUDE.md` before working on it.
 
+Each project is built on its own: run its commands from inside its folder (`cmake --preset windows-x64`, then `cmake --build --preset windows-x64 --config RelWithDebInfo`). There is no root build, no automated tests and no CI.
+
+## Shared by both plugins, but not shared files
+
+The two plugins have the same shape: a C++ dock that hosts a bundled Svelte page (`dock-ui/`) in an obs-browser panel and talks to it over a `document.title` / `window.stkReceive` bridge. Because projects don't share files, these are duplicated and must be kept in step by hand when one changes:
+
+- Build setup: `cmake/`, `build-aux/`, `buildspec.json` (OBS version and deps), `CMakePresets.json`, `.clang-format`, `.gersemirc`.
+- `src/third-party/browser-panel.hpp` and the bridge pattern (`dock-ui/src/lib/bridge.ts`).
+- `dock-ui/` tooling (`package.json`, Vite config with its CSP and single-file build, bundled fonts).
+
+Each project's `.gitignore` is an allowlist; the root `.gitignore` only covers OS junk, `.env` and `node_modules/`.
+
+## Dock UI dev servers
+
+`.claude/launch.json` defines `multistream-dock-ui` (port 5178) and `chat-dock-ui` (port 5179), each running `npm run dev` in its `dock-ui/` against a mock OBS. Use these with the preview tools to check UI changes.
+
+## Design
+
 Both docks follow the STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo).
 
 Release tags are prefixed per project (`multistream-v1.2.3`, `chat-v0.1.0`).
