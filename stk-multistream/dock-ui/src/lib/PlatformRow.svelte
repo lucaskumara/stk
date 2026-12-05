@@ -32,18 +32,15 @@
   const nameDisabled = $derived(isMain || streaming || platform.locked);
   const switchDisabled = $derived(streaming || platform.locked || !platform.configured);
 
+  // Being live is shown once, in the dock header; a live row keeps its offline text.
   const status = $derived.by(() => {
-    if (isMain) {
-      if (!streaming) return { text: 'Configure in OBS settings', live: false, title: '' };
-    } else if (!streaming || !platform.enabled || !platform.configured) {
-      return null;
-    }
+    const idle = isMain ? { text: 'Configure in OBS settings', live: false, title: '' } : null;
+    if (!streaming || (!isMain && (!platform.enabled || !platform.configured))) return idle;
     switch (platform.state) {
-      case 'live': return { text: 'Live', live: true, title: '' };
       case 'connecting': return { text: 'Connecting…', live: false, title: '' };
       case 'reconnecting': return { text: 'Reconnecting…', live: false, title: '' };
       case 'error': return { text: 'Failed', live: true, title: platform.message };
-      default: return null;
+      default: return idle;
     }
   });
 

@@ -59,7 +59,7 @@
         </svg>
         <span class="muted">OBS</span>
         <span class="service">{dock.main.displayName || 'Not set'}</span>
-        <span class:live={mainLive} class="muted">{dock.streaming ? (mainLive ? 'Live' : 'Connecting…') : 'Main stream'}</span>
+        <span class="muted">{dock.streaming && !mainLive ? 'Connecting…' : 'Main stream'}</span>
       </div>
     {/if}
 
@@ -151,7 +151,6 @@
     font-family: var(--mono);
     color: var(--text);
   }
-  .obs .live { color: var(--red); }
 
   .list { flex-grow: 1; min-height: 0; overflow-y: auto; }
   .row { padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); }
