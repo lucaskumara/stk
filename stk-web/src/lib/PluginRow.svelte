@@ -31,7 +31,7 @@
       <span class="download disabled" aria-disabled="true">Not released yet</span>
     {/if}
     <div class="meta">
-      <span class="platform">Windows{#if download} · {download.size}{/if}</span>
+      <span class="platform">{download ? `Windows · ${download.size}` : 'Windows'}</span>
       {#if latest}<a href={latest.notesUrl}>Release notes</a>{/if}
     </div>
   </div>
