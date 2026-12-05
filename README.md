@@ -4,9 +4,9 @@ Tools for streamers, kept in one repository.
 
 | Folder | What it is |
 |---|---|
-| [stk-multistream](stk-multistream) | OBS Studio plugin that streams to several destinations at once (C++/Qt) |
-| [stk-chat](stk-chat) | OBS Studio plugin that shows your Twitch, YouTube and Kick chats in a dock (C++/Qt) |
-| [stk-website](stk-website) | The download website (Svelte) |
+| [stk-multistream](stk-multistream) | OBS Studio plugin that streams to several destinations at once |
+| [stk-chat](stk-chat) | OBS Studio plugin that shows your Twitch, YouTube and Kick chats in a dock |
+| [stk-website](stk-website) | The download website |
 
 Each folder has its own README and is built on its own. Run its commands from inside that folder.
 
