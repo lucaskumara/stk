@@ -12,10 +12,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working in this
 npm install
 npm run dev     # http://localhost:5180 (`web` in the root .claude/launch.json)
 npm run check   # svelte-check
+npm test        # tests/*.test.ts with Node's test runner
 npm run build   # static site in dist/ (git-ignored)
 ```
 
-No automated tests. Pushing to main with changes under `stk-web/`, or publishing a release, runs `.github/workflows/web.yml` at the repo root, which type-checks, builds and publishes `dist/` to GitHub Pages (https://lucaskumara.github.io/stk/). Asset paths are relative (`base: './'`) because the site is served under `/stk/`.
+`tests/plugins.test.ts` checks how `plugins.ts` picks each download, with a module hook standing in for `virtual:releases`. Pushing to main with changes under `stk-web/`, or publishing a release, runs `.github/workflows/web.yml` at the repo root, which type-checks, tests, builds and publishes `dist/` to GitHub Pages (https://lucaskumara.github.io/stk/). Asset paths are relative (`base: './'`) because the site is served under `/stk/`.
 
 ## Layout
 

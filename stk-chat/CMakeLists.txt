@@ -82,3 +82,23 @@ if(MSVC)
 endif()
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
+
+# Checks for the plugin's pure logic, in a program of their own that needs no OBS. Built with the
+# plugin; run them with `ctest --test-dir build_x64 -C RelWithDebInfo`.
+if(ENABLE_QT)
+  enable_testing()
+  add_executable(${CMAKE_PROJECT_NAME}-tests tests/plugin-tests.cpp)
+  target_link_libraries(${CMAKE_PROJECT_NAME}-tests PRIVATE Qt6::Core)
+  if(WIN32)
+    # Puts Qt's DLLs next to the program so it starts without Qt on the PATH.
+    add_custom_command(
+      TARGET ${CMAKE_PROJECT_NAME}-tests
+      POST_BUILD
+      COMMAND
+        "${CMAKE_COMMAND}" -E copy_if_different $<TARGET_RUNTIME_DLLS:${CMAKE_PROJECT_NAME}-tests>
+        $<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}-tests>
+      COMMAND_EXPAND_LISTS
+    )
+  endif()
+  add_test(NAME plugin-tests COMMAND ${CMAKE_PROJECT_NAME}-tests)
+endif()

@@ -19,7 +19,7 @@ Configuring also builds `dock-ui/` into `data/dock/index.html` (git-ignored). Ou
 
 To work on the dock UI alone, run `npm run dev` in `dock-ui/` (port 5179; `.claude/launch.json` at the repo root has it as `chat-dock-ui`). A mock OBS (`src/dev/`) answers the page's commands and can make the YouTube check find a stream, nothing, no channel or a network error. In dev the chat area shows a placeholder: the real chats only exist in OBS. `npm run check` type-checks.
 
-No automated tests and no CI. Format C++ with clang-format 19 and CMake with gersemi before committing.
+Tests: `tests/plugin-tests.cpp` checks `chat-platforms.hpp` (channel normalising and page URLs) as its own program that needs no OBS, built with the plugin; run it with `ctest --test-dir build_x64 -C RelWithDebInfo`. In `dock-ui/`, `npm test` checks the page bridge. No CI. Format C++ with clang-format 19 and CMake with gersemi before committing.
 
 ## Architecture
 

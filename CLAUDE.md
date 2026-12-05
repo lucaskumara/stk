@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `stk-chat/`: OBS Studio plugin (C++/Qt) showing platform chats in a dock. Read `stk-chat/CLAUDE.md` before working on it.
 - `stk-web/`: the download website (static Svelte + Vite page). Read `stk-web/CLAUDE.md` before working on it.
 
-Each project is built on its own: run its commands from inside its folder (for the plugins `cmake --preset windows-x64`, then `cmake --build --preset windows-x64 --config RelWithDebInfo`; for the site `npm run build`). There is no root build and no automated tests. The only CI is `.github/workflows/web.yml`, which publishes `stk-web` to GitHub Pages (workflows have to live at the repo root).
+Each project is built on its own: run its commands from inside its folder (for the plugins `cmake --preset windows-x64`, then `cmake --build --preset windows-x64 --config RelWithDebInfo`; for the site `npm run build`). There is no root build. Each project has tests: the plugins' C++ checks run with `ctest --test-dir build_x64 -C RelWithDebInfo` after a build, and every web project (both `dock-ui/`s and `stk-web`) runs `npm test` (Node's built-in test runner on `tests/*.test.ts`, no extra packages). The only CI is `.github/workflows/web.yml`, which publishes `stk-web` to GitHub Pages (workflows have to live at the repo root).
 
 ## Shared by both plugins, but not shared files
 

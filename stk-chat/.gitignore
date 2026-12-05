@@ -16,6 +16,7 @@
 !LICENSE
 !README.md
 !CLAUDE.md
+!/tests
 
 # Built from dock-ui/ by `npm run build`
 /data/dock/

@@ -58,6 +58,8 @@ inline QString normalise(const QString &platformId, QString input, QString &prob
 	if (platformId == QLatin1String("youtube")) {
 		input.remove(QRegularExpression(QStringLiteral("^youtube\\.com/"),
 						QRegularExpression::CaseInsensitiveOption));
+		// A bare name with a path or query after it is some other kind of link (/user/..., /watch?v=...).
+		const bool bareName = !input.contains(QLatin1Char('/')) && !input.contains(QLatin1Char('?'));
 		input = input.section(QLatin1Char('?'), 0, 0);
 		static const QRegularExpression handle(QStringLiteral("^@?([A-Za-z0-9._-]{3,30})(/.*)?$"));
 		static const QRegularExpression channelId(QStringLiteral("^channel/(UC[A-Za-z0-9_-]{22})(/.*)?$"));
@@ -65,7 +67,7 @@ inline QString normalise(const QString &platformId, QString input, QString &prob
 		if (id.hasMatch())
 			return QStringLiteral("channel/") + id.captured(1);
 		auto h = handle.match(input);
-		if (h.hasMatch() && !input.startsWith(QLatin1String("channel/")))
+		if (h.hasMatch() && (input.startsWith(QLatin1Char('@')) || bareName))
 			return QStringLiteral("@") + h.captured(1);
 		problem = QStringLiteral("Use your @handle or a link to your channel.");
 		return QString();

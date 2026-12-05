@@ -1,4 +1,4 @@
-# Builds stk-web and publishes it to GitHub Pages: on every push to main that touches it, and
+# Checks, tests and builds stk-web, and publishes it to GitHub Pages: on every push to main that touches it, and
 # whenever a release is published, since the build reads the latest releases for the download links.
 # Pages only accepts deploys from main, and a release event runs on its tag, so a release only
 # starts this workflow again on main.
@@ -48,6 +48,7 @@ jobs:
           cache-dependency-path: stk-web/package-lock.json
       - run: npm ci
       - run: npm run check
+      - run: npm test
       - run: npm run build
         env:
           # Read the releases as this repo, not as an anonymous (rate-limited) caller.

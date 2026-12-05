@@ -3,21 +3,6 @@
 #include <obs-frontend-api.h>
 #include <obs-module.h>
 
-namespace {
-
-QString detectPlatform(const QString &haystack)
-{
-	if (haystack.contains("twitch"))
-		return QStringLiteral("twitch");
-	if (haystack.contains("youtube") || haystack.contains("youtu.be"))
-		return QStringLiteral("youtube");
-	if (haystack.contains("kick") || haystack.contains("live-video.net"))
-		return QStringLiteral("kick");
-	return QString();
-}
-
-} // namespace
-
 MainService readMainService()
 {
 	MainService info;
@@ -38,8 +23,8 @@ MainService readMainService()
 	const QString serviceName = QString::fromUtf8(obs_data_get_string(settings, "service"));
 	obs_data_release(settings);
 
-	info.platformId = detectPlatform((serviceName + " " + server).toLower());
-	info.displayName = (type == "rtmp_common" && !serviceName.isEmpty()) ? serviceName : QStringLiteral("Custom");
+	info.platformId = detectPlatform(type, serviceName, server);
+	info.displayName = isListed(type, serviceName) ? serviceName : QStringLiteral("Custom");
 	info.signature = QStringLiteral("%1|%2|%3|%4").arg(type, serviceName, server).arg(info.hasKey);
 	return info;
 }
