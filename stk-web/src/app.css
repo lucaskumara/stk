@@ -1,0 +1,33 @@
+/* Self-hosted so the site loads nothing from other origins. */
+@import '@fontsource/instrument-sans/latin-400.css';
+@import '@fontsource/instrument-sans/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-700.css';
+
+/* The STK Plugins design system's tokens, as the docks' app.css names them. */
+:root {
+  --bg: #141415;
+  --raised: #1c1c1e;
+  --line: #262628;
+  --text: #ebe8e3;
+  --muted: #9a968f;
+  --font: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+
+/* The docks cap text at 13px; a web page reads at 15px. */
+body {
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--muted); }
+a:hover { color: var(--text); }
+a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

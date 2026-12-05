@@ -1,0 +1,14 @@
+# Exclude everything
+/*
+
+# Except for default project files
+!/src
+!.gitignore
+!CLAUDE.md
+!README.md
+!index.html
+!package.json
+!package-lock.json
+!svelte.config.js
+!tsconfig.json
+!vite.config.ts

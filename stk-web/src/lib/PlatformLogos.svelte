@@ -1,0 +1,36 @@
+<script lang="ts">
+  // The three platform marks on raised tiles, drawn as in the docks' Logo.svelte.
+  // Decorative: the plugin's description names the platforms.
+</script>
+
+<div class="logos" aria-hidden="true">
+  <span class="tile">
+    <svg viewBox="0 0 24 24" width="17" height="17">
+      <path fill="#a970ff" d="M5.5 3 4 6.5v12.5h4.5V21.5h2.5l2.5-2.5h3.5L21 15V3H5.5Zm13.5 11-2.5 2.5h-4L10 19v-2.5H6.5V5H19v9Z" />
+      <path fill="#a970ff" d="M15.5 7.5h2v5h-2zM11 7.5h2v5h-2z" />
+    </svg>
+  </span>
+  <span class="tile">
+    <svg viewBox="0 0 24 24" width="18" height="18">
+      <rect x="2" y="5" width="20" height="14" rx="4.5" fill="#ff3b3b" />
+      <path fill="#fff" d="m10 8.8 5.6 3.2-5.6 3.2z" />
+    </svg>
+  </span>
+  <span class="tile">
+    <svg viewBox="2 2 20 20" width="16" height="16">
+      <path fill="#53fc18" d="M4 4h5v5h2V6h2V4h5v5h-2v2h-2v2h2v2h2v5h-5v-2h-2v-3H9v5H4z" />
+    </svg>
+  </span>
+</div>
+
+<style>
+  .logos { display: flex; gap: 6px; padding-top: 4px; }
+  .tile {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    background: var(--raised);
+  }
+</style>
