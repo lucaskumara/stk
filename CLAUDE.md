@@ -8,7 +8,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `stk-chat/`: OBS Studio plugin (C++/Qt) showing platform chats in a dock. Read `stk-chat/CLAUDE.md` before working on it.
 - `stk-website/`: the download website (static Svelte + Vite page). Read `stk-website/CLAUDE.md` before working on it.
 
-Each project is built on its own: run its commands from inside its folder (for the plugins `cmake --preset windows-x64`, then `cmake --build --preset windows-x64 --config RelWithDebInfo`; for the site `npm run build`). There is no root build. Each project has tests: the plugins' C++ checks run with `ctest --test-dir build_x64 -C RelWithDebInfo` after a build, and every web project (both `dock-ui/`s and `stk-website`) runs `npm test` (Node's built-in test runner on `tests/*.test.ts`, no extra packages). The only CI is `.github/workflows/web.yml`, which publishes `stk-website` to GitHub Pages (workflows have to live at the repo root).
+Each project is built on its own: run its commands from inside its folder. There is no root build.
+
+```powershell
+# A plugin (stk-multistream/ or stk-chat/): configure, build, then run its C++ checks
+cmake --preset windows-x64
+cmake --build --preset windows-x64 --config RelWithDebInfo
+ctest --test-dir build_x64 -C RelWithDebInfo --output-on-failure
+
+# Any web project (either dock-ui/, or stk-website/)
+npm test
+npm run check
+npm run build
+```
+
+Tests:
+- Each plugin's C++ checks are one Qt-only program, `tests/plugin-tests.cpp`, built with the plugin and needing no OBS. To rebuild and run only it: `cmake --build build_x64 --config RelWithDebInfo --target stk-multistream-tests`, then `build_x64/RelWithDebInfo/stk-multistream-tests.exe` (`stk-chat-tests` for chat). It prints each failed check with its line. Logic it tests has to live in headers that need only Qt, not OBS.
+- Web tests are `tests/*.test.ts`, run by Node's built-in test runner straight from TypeScript, with no extra packages. This needs Node 22.18 or newer. One file: `node --test tests/bridge.test.ts`; one test: add `--test-name-pattern "<name>"`. The tests sit outside `src/`, so `npm run check` doesn't type-check them.
+
+CI: `.github/workflows/web.yml` is the only workflow (workflows have to live at the repo root). It checks, tests, builds and publishes `stk-website` to GitHub Pages: on pushes to main that touch `stk-website/` or the workflow, and again from main whenever a release is published, because the download links come from the releases. The plugins' tests run only locally.
+
+Release tags are prefixed per project (`multistream-v1.2.3`, `chat-v0.1.0`); the website finds each plugin's newest release by that prefix.
 
 ## Shared by both plugins, but not shared files
 
@@ -17,8 +37,9 @@ The two plugins have the same shape: a C++ dock that hosts a bundled Svelte page
 - Build setup: `cmake/`, `build-aux/`, `buildspec.json` (OBS version and deps), `CMakePresets.json`, `.clang-format`, `.gersemirc`.
 - `src/third-party/browser-panel.hpp` and the bridge pattern (`dock-ui/src/lib/bridge.ts`).
 - `dock-ui/` tooling (`package.json`, Vite config with its CSP and single-file build, bundled fonts).
+- The test setup: the `CHECK` harness in `tests/plugin-tests.cpp`, the test target at the end of `CMakeLists.txt`, and `dock-ui/tests/bridge.test.ts`.
 
-Each project's `.gitignore` is an allowlist; the root `.gitignore` only covers OS junk, `.env` and `node_modules/`.
+Each project's `.gitignore` is an allowlist: a new top-level file or folder in a project must be added to it, or git silently ignores it. The root `.gitignore` only covers OS junk, `.env` and `node_modules/`.
 
 ## OBS plugin reference
 
@@ -31,5 +52,3 @@ The OBS plugin docs (https://docs.obsproject.com/plugins) are the reference for 
 ## Design
 
 Both docks and the website follow the STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo).
-
-Release tags are prefixed per project (`multistream-v1.2.3`, `chat-v0.1.0`).
