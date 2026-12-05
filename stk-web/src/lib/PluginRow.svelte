@@ -13,7 +13,10 @@
       <h3>{plugin.name}</h3>
       {#if latest}<span class="version">v{latest.version}</span>{/if}
     </div>
-    <p>{plugin.description}</p>
+    <div class="text">
+      <p>{plugin.description}</p>
+      <p class="note">Windows only for now.</p>
+    </div>
     <PlatformLogos />
   </div>
 
@@ -30,10 +33,12 @@
     {:else}
       <span class="download disabled" aria-disabled="true">Not released yet</span>
     {/if}
-    <div class="meta">
-      <span class="platform">{download ? `Windows · ${download.size}` : 'Windows'}</span>
-      {#if latest}<a href={latest.notesUrl}>Release notes</a>{/if}
-    </div>
+    {#if latest}
+      <div class="meta">
+        <span class="size">{download?.size ?? ''}</span>
+        <a href={latest.notesUrl}>Release notes</a>
+      </div>
+    {/if}
   </div>
 </article>
 
@@ -52,7 +57,9 @@
   .title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   h3 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
   .version { font: 400 12px/18px var(--mono); color: var(--muted); }
+  .text { display: flex; flex-direction: column; gap: 2px; }
   p { margin: 0; color: var(--muted); }
+  .note { font-size: 13px; line-height: 20px; }
 
   .get { flex: 0 0 200px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
   .download {
@@ -74,5 +81,5 @@
   .download.disabled { opacity: 0.4; cursor: not-allowed; }
 
   .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; line-height: 19px; }
-  .platform { color: var(--muted); }
+  .size { color: var(--muted); }
 </style>
