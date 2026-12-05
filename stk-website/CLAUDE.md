@@ -22,7 +22,7 @@ npm run build   # static site in dist/ (git-ignored)
 
 - `vite.config.ts`: the `githubReleases` plugin fetches the repo's published releases (GitHub API, with `GITHUB_TOKEN` when set) when the site builds or the dev server starts, and serves them as `virtual:releases` (typed in `src/releases.d.ts`). A failed fetch fails `npm run build` but only warns in dev. Visitors' browsers never call GitHub.
 - `src/plugins.ts`: the plugins listed (name, description, tag prefix) and, for each, its newest release with a `.zip` link. Release tags are `multistream-v…` and `chat-v…`.
-- `src/App.svelte`: header, intro, plugin list, footer.
+- `src/App.svelte`: header (with the GitHub link), intro, plugin list, install steps, footer.
 - `src/lib/PluginRow.svelte`, `src/lib/PlatformLogos.svelte`: one row per plugin and its platform logos (the same marks as the docks' `Logo.svelte`; copied, since projects don't share files).
 
 ## Design
