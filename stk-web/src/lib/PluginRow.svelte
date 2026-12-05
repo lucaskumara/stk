@@ -3,21 +3,23 @@
   import PlatformLogos from './PlatformLogos.svelte';
 
   let { plugin }: { plugin: Plugin } = $props();
+  const latest = $derived(plugin.latest);
+  const download = $derived(plugin.latest?.download ?? null);
 </script>
 
 <article>
   <div class="about">
     <div class="title">
       <h3>{plugin.name}</h3>
-      {#if plugin.version}<span class="version">v{plugin.version}</span>{/if}
+      {#if latest}<span class="version">v{latest.version}</span>{/if}
     </div>
     <p>{plugin.description}</p>
     <PlatformLogos />
   </div>
 
   <div class="get">
-    {#if plugin.windows}
-      <a class="download" href={plugin.windows.url}>
+    {#if download}
+      <a class="download" href={download.url}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 15V3" />
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -29,8 +31,8 @@
       <span class="download disabled" aria-disabled="true">Not released yet</span>
     {/if}
     <div class="meta">
-      <span class="platform">Windows{#if plugin.windows} · {plugin.windows.size}{/if}</span>
-      {#if plugin.releaseNotes}<a href={plugin.releaseNotes}>Release notes</a>{/if}
+      <span class="platform">Windows{#if download} · {download.size}{/if}</span>
+      {#if latest}<a href={latest.notesUrl}>Release notes</a>{/if}
     </div>
   </div>
 </article>

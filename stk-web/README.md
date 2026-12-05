@@ -15,7 +15,7 @@ The dev server runs at http://localhost:5180. `npm run check` type-checks.
 
 ## Release a plugin
 
-Edit its entry in `src/plugins.ts`: set `version`, `windows` (the URL and size of the zip on its GitHub Release) and `releaseNotes`. Until `windows` is set, the page shows a disabled "Not released yet" button.
+Publish a GitHub Release tagged `multistream-v<version>` or `chat-v<version>` with the plugin's Windows `.zip` attached. Publishing it rebuilds the site, and that plugin's Download button then points at the new zip. Drafts and pre-releases are skipped. A plugin with no release shows "Not released yet".
 
 ## Build
 
@@ -27,4 +27,4 @@ This writes the site to `dist/`.
 
 ## Deploy
 
-Pushing to `main` with changes under `stk-web/` publishes the site to GitHub Pages at https://lucaskumara.github.io/stk/ (`.github/workflows/web.yml`). It can also be run by hand from the repo's Actions tab.
+Pushing to `main` with changes under `stk-web/`, or publishing a release, publishes the site to GitHub Pages at https://lucaskumara.github.io/stk/ (`.github/workflows/web.yml`). It can also be run by hand from the repo's Actions tab.

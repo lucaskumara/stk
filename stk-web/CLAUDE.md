@@ -15,11 +15,12 @@ npm run check   # svelte-check
 npm run build   # static site in dist/ (git-ignored)
 ```
 
-No automated tests. Pushing to main with changes under `stk-web/` runs `.github/workflows/web.yml` at the repo root, which type-checks, builds and publishes `dist/` to GitHub Pages (https://lucaskumara.github.io/stk/). Asset paths are relative (`base: './'`) because the site is served under `/stk/`.
+No automated tests. Pushing to main with changes under `stk-web/`, or publishing a release, runs `.github/workflows/web.yml` at the repo root, which type-checks, builds and publishes `dist/` to GitHub Pages (https://lucaskumara.github.io/stk/). Asset paths are relative (`base: './'`) because the site is served under `/stk/`.
 
 ## Layout
 
-- `src/plugins.ts`: the plugins listed, with each one's version, download URL and size, and release notes link. Releasing a plugin means editing its entry here; nothing is fetched at runtime. Downloads point at the plugin's zip on its GitHub Release (`multistream-v…`, `chat-v…`).
+- `vite.config.ts`: the `githubReleases` plugin fetches the repo's published releases (GitHub API, with `GITHUB_TOKEN` when set) when the site builds or the dev server starts, and serves them as `virtual:releases` (typed in `src/releases.d.ts`). A failed fetch fails `npm run build` but only warns in dev. Visitors' browsers never call GitHub.
+- `src/plugins.ts`: the plugins listed (name, description, tag prefix) and, for each, its newest release with a `.zip` link. Release tags are `multistream-v…` and `chat-v…`.
 - `src/App.svelte`: header, intro, plugin list, footer.
 - `src/lib/PluginRow.svelte`, `src/lib/PlatformLogos.svelte`: one row per plugin and its platform logos (the same marks as the docks' `Logo.svelte`; copied, since projects don't share files).
 

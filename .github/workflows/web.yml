@@ -1,4 +1,5 @@
-# Builds stk-web and publishes it to GitHub Pages on every push to main that touches it.
+# Builds stk-web and publishes it to GitHub Pages: on every push to main that touches it, and
+# whenever a release is published, since the build reads the latest releases for the download links.
 name: Website
 
 on:
@@ -7,6 +8,8 @@ on:
     paths:
       - 'stk-web/**'
       - '.github/workflows/web.yml'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +38,9 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+        env:
+          # Read the releases as this repo, not as an anonymous (rate-limited) caller.
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: stk-web/dist
