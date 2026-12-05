@@ -1,10 +1,10 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working in this folder of the `stk` monorepo. Paths and commands below are relative to `stk-web/`.
+This file provides guidance to Claude Code (claude.ai/code) when working in this folder of the `stk` monorepo. Paths and commands below are relative to `stk-website/`.
 
 ## What this is
 
-`stk-web` is the STK website: one static Svelte 5 + Vite page with a download link for each plugin. No router, no backend, no analytics.
+`stk-website` is the STK website: one static Svelte 5 + Vite page with a download link for each plugin. No router, no backend, no analytics.
 
 ## Commands
 
@@ -16,7 +16,7 @@ npm test        # tests/*.test.ts with Node's test runner
 npm run build   # static site in dist/ (git-ignored)
 ```
 
-`tests/plugins.test.ts` checks how `plugins.ts` picks each download, with a module hook standing in for `virtual:releases`. Pushing to main with changes under `stk-web/`, or publishing a release, runs `.github/workflows/web.yml` at the repo root, which type-checks, tests, builds and publishes `dist/` to GitHub Pages (https://lucaskumara.github.io/stk/). Asset paths are relative (`base: './'`) because the site is served under `/stk/`.
+`tests/plugins.test.ts` checks how `plugins.ts` picks each download, with a module hook standing in for `virtual:releases`. Pushing to main with changes under `stk-website/`, or publishing a release, runs `.github/workflows/web.yml` at the repo root, which type-checks, tests, builds and publishes `dist/` to GitHub Pages (https://lucaskumara.github.io/stk/). Asset paths are relative (`base: './'`) because the site is served under `/stk/`.
 
 ## Layout
 

@@ -1,4 +1,4 @@
-# Checks, tests and builds stk-web, and publishes it to GitHub Pages: on every push to main that touches it, and
+# Checks, tests and builds stk-website, and publishes it to GitHub Pages: on every push to main that touches it, and
 # whenever a release is published, since the build reads the latest releases for the download links.
 # Pages only accepts deploys from main, and a release event runs on its tag, so a release only
 # starts this workflow again on main.
@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'stk-web/**'
+      - 'stk-website/**'
       - '.github/workflows/web.yml'
   release:
     types: [published]
@@ -38,14 +38,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: stk-web
+        working-directory: stk-website
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: stk-web/package-lock.json
+          cache-dependency-path: stk-website/package-lock.json
       - run: npm ci
       - run: npm run check
       - run: npm test
@@ -55,7 +55,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: stk-web/dist
+          path: stk-website/dist
 
   deploy:
     needs: build

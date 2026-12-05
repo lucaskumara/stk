@@ -4,7 +4,7 @@ The STK download page: one static page linking to each plugin's latest Windows r
 
 ## Develop
 
-Run these from the `stk-web` folder. Requires Node.js.
+Run these from the `stk-website` folder. Requires Node.js.
 
 ```powershell
 npm install
@@ -27,4 +27,4 @@ This writes the site to `dist/`.
 
 ## Deploy
 
-Pushing to `main` with changes under `stk-web/`, or publishing a release, publishes the site to GitHub Pages at https://lucaskumara.github.io/stk/ (`.github/workflows/web.yml`). It can also be run by hand from the repo's Actions tab.
+Pushing to `main` with changes under `stk-website/`, or publishing a release, publishes the site to GitHub Pages at https://lucaskumara.github.io/stk/ (`.github/workflows/web.yml`). It can also be run by hand from the repo's Actions tab.
