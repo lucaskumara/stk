@@ -4,52 +4,41 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `stk` is a monorepo. Each project keeps to its own folder and does not reach into another's.
 
-- `stk-multistream/`: OBS Studio plugin (C++/Qt). Read `stk-multistream/CLAUDE.md` before working on it.
-- `stk-chat/`: OBS Studio plugin (C++/Qt) showing platform chats in a dock. Read `stk-chat/CLAUDE.md` before working on it.
-- `stk-stream-manager/`: OBS Studio plugin (C++/Qt) to set stream info once and sync it to each platform. Read `stk-stream-manager/CLAUDE.md` before working on it.
+- `stk-plugin/`: the `stk` OBS Studio plugin (C++/Qt) with three docks: Multistream, Chat and Stream Manager. Read `stk-plugin/CLAUDE.md` before working on it.
 - `stk-website/`: the download website (static Svelte + Vite page). Read `stk-website/CLAUDE.md` before working on it.
 
 Each project is built on its own: run its commands from inside its folder. There is no root build.
 
 ```powershell
-# A plugin (stk-multistream/, stk-chat/ or stk-stream-manager/): configure, build, then run its C++ checks
+# The plugin (stk-plugin/): configure, build, then run its C++ checks
 cmake --preset windows-x64
 cmake --build --preset windows-x64 --config RelWithDebInfo
 ctest --test-dir build_x64 -C RelWithDebInfo --output-on-failure
 
-# Any web project (either dock-ui/, or stk-website/)
+# Any web project (stk-plugin/dock-ui/ or stk-website/)
 npm test
 npm run check
 npm run build
 ```
 
 Tests:
-- Each plugin's C++ checks are one Qt-only program, `tests/plugin-tests.cpp`, built with the plugin and needing no OBS. To rebuild and run only it: `cmake --build build_x64 --config RelWithDebInfo --target stk-multistream-tests`, then `build_x64/RelWithDebInfo/stk-multistream-tests.exe` (`stk-chat-tests` for chat). It prints each failed check with its line. Logic it tests has to live in headers that need only Qt, not OBS.
+- The plugin's C++ checks are one Qt-only program, `tests/plugin-tests.cpp`, built with the plugin and needing no OBS. To rebuild and run only it: `cmake --build build_x64 --config RelWithDebInfo --target stk-tests`, then `build_x64/RelWithDebInfo/stk-tests.exe`. It prints each failed check with its line. Logic it tests has to live in headers that need only Qt, not OBS.
 - Web tests are `tests/*.test.ts`, run by Node's built-in test runner straight from TypeScript, with no extra packages. This needs Node 22.18 or newer. One file: `node --test tests/bridge.test.ts`; one test: add `--test-name-pattern "<name>"`. The tests sit outside `src/`, so `npm run check` doesn't type-check them.
 
-CI: `.github/workflows/web.yml` is the only workflow (workflows have to live at the repo root). It checks, tests, builds and publishes `stk-website` to GitHub Pages: on pushes to main that touch `stk-website/` or the workflow, and again from main whenever a release is published, because the download links come from the releases. The plugins' tests run only locally.
+CI: `.github/workflows/web.yml` is the only workflow (workflows have to live at the repo root). It checks, tests, builds and publishes `stk-website` to GitHub Pages: on pushes to main that touch `stk-website/` or the workflow, and again from main whenever a release is published, because the download links come from the releases. The plugin's tests run only locally.
 
-Release tags are prefixed per project (`multistream-v1.2.3`, `chat-v0.1.0`, `stream-manager-v0.1.0`); the website finds each plugin's newest release by that prefix.
-
-## Shared by both plugins, but not shared files
-
-The two plugins have the same shape: a C++ dock that hosts a bundled Svelte page (`dock-ui/`) in an obs-browser panel and talks to it over a `document.title` / `window.stkReceive` bridge. Because projects don't share files, these are duplicated and must be kept in step by hand when one changes:
-
-- Build setup: `cmake/`, `build-aux/`, `buildspec.json` (OBS version and deps), `CMakePresets.json`, `.clang-format`, `.gersemirc`.
-- `src/third-party/browser-panel.hpp` and the bridge pattern (`dock-ui/src/lib/bridge.ts`).
-- `dock-ui/` tooling (`package.json`, Vite config with its CSP and single-file build, bundled fonts).
-- The test setup: the `CHECK` harness in `tests/plugin-tests.cpp`, the test target at the end of `CMakeLists.txt`, and `dock-ui/tests/bridge.test.ts`.
+Plugin release tags are `stk-v1.2.3`; the website finds the newest release by that prefix. Older `multistream-v…` and `chat-v…` releases are from the separate plugins STK replaced.
 
 Each project's `.gitignore` is an allowlist: a new top-level file or folder in a project must be added to it, or git silently ignores it. The root `.gitignore` only covers OS junk, `.env` and `node_modules/`.
 
 ## OBS plugin reference
 
-The OBS plugin docs (https://docs.obsproject.com/plugins) are the reference for writing OBS plugins. For OBS behaviour they don't cover (such as how the Plugin Manager loads plugins and labels them "Legacy"), read the OBS sources that configure downloads into `<project>/.deps/obs-studio-<version>/`, which match the version the plugins build against.
+The OBS plugin docs (https://docs.obsproject.com/plugins) are the reference for writing OBS plugins. For OBS behaviour they don't cover (such as how the Plugin Manager loads plugins and labels them "Legacy"), read the OBS sources that configure downloads into `stk-plugin/.deps/obs-studio-<version>/`, which match the version the plugin builds against.
 
 ## Dev servers
 
-`.claude/launch.json` defines `multistream-dock-ui` (port 5178), `chat-dock-ui` (port 5179) and `stream-manager-dock-ui` (port 5181), each running `npm run dev` in its `dock-ui/` against a mock OBS, and `web` (port 5180) for `stk-website`. Use these with the preview tools to check UI changes.
+`.claude/launch.json` defines `dock-ui` (port 5178), which serves the three dock pages against a mock OBS, and `web` (port 5180) for `stk-website`. Use these with the preview tools to check UI changes.
 
 ## Design
 
-Both docks and the website follow the STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo).
+The docks and the website follow the STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo).

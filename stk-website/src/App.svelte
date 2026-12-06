@@ -35,7 +35,7 @@
     <ol>
       <li>Close OBS.</li>
       <li>Paste <code>%ProgramData%\obs-studio\plugins</code> into File Explorer's address bar and press Enter. If it says the folder doesn't exist, create the <code>plugins</code> folder inside <code>obs-studio</code>.</li>
-      <li>Extract the downloaded zip into that folder, so it holds a folder named after the plugin, such as <code>stk-chat</code>.</li>
+      <li>Extract the downloaded zip into that folder, so it holds a folder named <code>stk</code>. If you had the older <code>stk-multistream</code>, <code>stk-chat</code> or <code>stk-stream-manager</code> folders there, delete them; your settings come along.</li>
       <li>Start OBS and open the plugin from the <strong>Docks</strong> menu.</li>
     </ol>
     <p class="note">Using portable OBS? Extract into the <code>plugins</code> folder inside your OBS folder instead, next to <code>bin</code> and <code>data</code>.</p>

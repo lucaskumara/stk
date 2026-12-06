@@ -1,7 +1,7 @@
 import { releases } from 'virtual:releases';
 
 // The plugins the site offers. Each one's download is the zip on its newest GitHub Release,
-// found by tag prefix (release tags are per project: `multistream-v1.2.3`, `chat-v0.1.0`).
+// found by tag prefix (`stk-v1.2.3`).
 
 export interface Plugin {
   name: string;
@@ -15,14 +15,10 @@ export interface Plugin {
 
 const catalogue = [
   {
-    name: 'STK Multistream',
-    description: 'Stream to Twitch, YouTube and Kick all at the same time.',
-    tagPrefix: 'multistream-v',
-  },
-  {
-    name: 'STK Chat',
-    description: 'Read and interact with your Twitch, YouTube and Kick chats straight from OBS.',
-    tagPrefix: 'chat-v',
+    name: 'STK',
+    description:
+      'Stream to Twitch, YouTube and Kick at the same time, follow all three chats in one dock, and set your title and category once for every platform.',
+    tagPrefix: 'stk-v',
   },
 ];
 
