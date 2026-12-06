@@ -66,7 +66,7 @@ struct DestinationConfig {
 	QString id;
 	QString name;
 	QString defaultServer;
-	QString keyLink;
+	QString keyPage;
 	bool enabled = false;
 	// Locked in the dock so it can't be switched or edited by accident.
 	bool locked = false;

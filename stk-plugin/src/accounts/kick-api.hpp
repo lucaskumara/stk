@@ -37,18 +37,10 @@ inline QUrl authorizeUrl(const QString &codeChallenge, const QString &state)
 	return url;
 }
 
-struct Tokens {
-	QString access;
-	// Kick may not send a new one on refresh; then the old one stays.
-	QString refresh;
-};
-
-inline bool parseTokens(const QByteArray &json, Tokens &tokens)
+// Kick's error bodies carry a "message".
+inline QString message(const QByteArray &json)
 {
-	const QJsonObject root = QJsonDocument::fromJson(json).object();
-	tokens.access = root.value("access_token").toString();
-	tokens.refresh = root.value("refresh_token").toString();
-	return !tokens.access.isEmpty();
+	return QJsonDocument::fromJson(json).object().value("message").toString();
 }
 
 // The signed-in user, from GET /public/v1/users: data[0].user_id (a number) and name.

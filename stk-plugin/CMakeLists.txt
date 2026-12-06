@@ -38,6 +38,8 @@ target_sources(
   ${CMAKE_PROJECT_NAME}
   PRIVATE
     src/plugin-main.cpp
+    src/core/bridge-dock.cpp
+    src/core/bridge-dock.hpp
     src/core/http.cpp
     src/core/http.hpp
     src/core/json-file.cpp
@@ -48,6 +50,8 @@ target_sources(
     src/core/secret-store.hpp
     src/core/url-form.hpp
     src/core/worker.hpp
+    src/accounts/account-service.cpp
+    src/accounts/account-service.hpp
     src/accounts/accounts-store.cpp
     src/accounts/accounts-store.hpp
     src/accounts/kick-api.hpp

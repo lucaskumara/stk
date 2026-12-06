@@ -7,9 +7,6 @@
 
 namespace {
 
-const QString NO_CONNECTION = QStringLiteral("Couldn't reach Twitch. Check your connection and try again.");
-const QString SIGNED_OUT = QStringLiteral("Your Twitch sign-in has expired. Connect Twitch again.");
-
 const std::string AUTH = "https://id.twitch.tv/oauth2";
 const std::string HELIX = "https://api.twitch.tv/helix";
 
@@ -30,7 +27,7 @@ std::vector<std::string> helixHeaders(const QString &access)
 
 } // namespace
 
-Twitch::Twitch(QObject *parent) : Worker(parent) {}
+Twitch::Twitch(QObject *parent) : AccountService(QStringLiteral("Twitch"), parent) {}
 
 Twitch::~Twitch()
 {
@@ -51,14 +48,14 @@ void Twitch::signIn()
 			cancel_);
 		TwitchApi::DeviceCode device;
 		if (!deviceResponse.ok || !TwitchApi::parseDevice(bytes(deviceResponse.body), device)) {
-			post([this] { emit signInFailed(NO_CONNECTION); });
+			post([this] { emit signInFailed(noConnection_); });
 			return;
 		}
 		post([this, device] { emit codeReady(device.userCode, device.uri); });
 
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(device.expiresIn);
 		int interval = device.interval;
-		TwitchApi::Tokens tokens;
+		OAuth::Tokens tokens;
 		while (true) {
 			// Waits in small steps so cancelling (or closing OBS) is quick.
 			for (int i = 0; i < interval * 10 && !cancel_; ++i)
@@ -79,7 +76,7 @@ void Twitch::signIn()
 				cancel_);
 			if (!poll.ok)
 				continue; // a dropped request: try again on the next beat
-			if (poll.status == 200 && TwitchApi::parseTokens(bytes(poll.body), tokens))
+			if (poll.status == 200 && OAuth::parseTokens(bytes(poll.body), tokens, true))
 				break;
 			const QString reason = TwitchApi::message(bytes(poll.body));
 			if (reason == QLatin1String("authorization_pending"))
@@ -100,7 +97,7 @@ void Twitch::signIn()
 		account.login = TwitchApi::first(bytes(user.body), "login");
 		account.refreshToken = tokens.refresh;
 		if (!user.ok || user.status != 200 || account.userId.isEmpty()) {
-			post([this] { emit signInFailed(NO_CONNECTION); });
+			post([this] { emit signInFailed(noConnection_); });
 			return;
 		}
 		post([this, account] { emit signedIn(account); });
@@ -110,22 +107,14 @@ void Twitch::signIn()
 void Twitch::sync(const Account &account, const QString &title, const QString &category)
 {
 	start([this, account, title, category] {
-		const Http::Response refresh = Http::send(
-			"POST", AUTH + "/token", formHeaders(),
-			TwitchApi::form({{"client_id", TwitchApi::CLIENT_ID},
-					 {"grant_type", "refresh_token"},
-					 {"refresh_token", account.refreshToken}})
-				.toStdString(),
-			cancel_);
-		TwitchApi::Tokens tokens;
-		if (Http::signedOut(refresh.status)) {
-			post([this] { emit syncFailed(SIGNED_OUT, QString(), true); });
+		OAuth::Tokens tokens;
+		if (!refreshOrFail(AUTH + "/token",
+				   TwitchApi::form({{"client_id", TwitchApi::CLIENT_ID},
+						    {"grant_type", "refresh_token"},
+						    {"refresh_token", account.refreshToken}})
+					   .toStdString(),
+				   account.refreshToken, true, tokens))
 			return;
-		}
-		if (!refresh.ok || refresh.status != 200 || !TwitchApi::parseTokens(bytes(refresh.body), tokens)) {
-			post([this, account] { emit syncFailed(NO_CONNECTION, account.refreshToken, false); });
-			return;
-		}
 		const QString next = tokens.refresh;
 		const auto fail = [this, next](const QString &message) {
 			post([this, message, next] { emit syncFailed(message, next, false); });
@@ -144,7 +133,7 @@ void Twitch::sync(const Account &account, const QString &title, const QString &c
 					HELIX + "/search/categories?first=1&query=" + str(TwitchApi::percent(category)),
 					helixHeaders(tokens.access), {}, cancel_);
 				if (!search.ok)
-					return fail(NO_CONNECTION);
+					return fail(noConnection_);
 				gameId = TwitchApi::first(bytes(search.body), "id");
 			}
 			if (gameId.isEmpty())
@@ -157,7 +146,7 @@ void Twitch::sync(const Account &account, const QString &title, const QString &c
 				   helixHeaders(tokens.access), TwitchApi::channelPatch(title, gameId).toStdString(),
 				   cancel_);
 		if (!patch.ok)
-			return fail(NO_CONNECTION);
+			return fail(noConnection_);
 		if (patch.status != 204) {
 			const QString reason = TwitchApi::message(bytes(patch.body));
 			return fail(reason.isEmpty() ? QStringLiteral("Twitch didn't accept the change. Try again.")

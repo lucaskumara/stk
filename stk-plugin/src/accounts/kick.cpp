@@ -7,9 +7,6 @@
 
 namespace {
 
-const QString NO_CONNECTION = QStringLiteral("Couldn't reach Kick. Check your connection and try again.");
-const QString SIGNED_OUT = QStringLiteral("Your Kick sign-in has expired. Connect Kick again.");
-
 const std::string AUTH = "https://id.kick.com/oauth/token";
 const std::string API = "https://api.kick.com/public";
 
@@ -19,7 +16,9 @@ using Http::jsonHeaders;
 
 } // namespace
 
-Kick::Kick(QObject *parent) : Worker(parent), loopback_(new Loopback(QStringLiteral("Kick"), KickApi::PORT, this))
+Kick::Kick(QObject *parent)
+	: AccountService(QStringLiteral("Kick"), parent),
+	  loopback_(new Loopback(QStringLiteral("Kick"), KickApi::PORT, this))
 {
 	connect(loopback_, &Loopback::codeReceived, this, &Kick::exchange);
 	connect(loopback_, &Loopback::failed, this, &Kick::signInFailed);
@@ -58,17 +57,16 @@ void Kick::exchange(const QString &code, const QString &verifier)
 				       {"code", code}})
 				.toStdString(),
 			cancel_);
-		KickApi::Tokens tokens;
-		if (!token.ok || token.status != 200 || !KickApi::parseTokens(bytes(token.body), tokens) ||
-		    tokens.refresh.isEmpty()) {
-			post([this] { emit signInFailed(NO_CONNECTION); });
+		OAuth::Tokens tokens;
+		if (!token.ok || token.status != 200 || !OAuth::parseTokens(bytes(token.body), tokens, true)) {
+			post([this] { emit signInFailed(noConnection_); });
 			return;
 		}
 		const Http::Response user = Http::send("GET", API + "/v1/users", jsonHeaders(tokens.access), {}, cancel_);
 		Account account;
 		account.refreshToken = tokens.refresh;
 		if (!user.ok || user.status != 200 || !KickApi::parseUser(bytes(user.body), account.userId, account.login)) {
-			post([this] { emit signInFailed(NO_CONNECTION); });
+			post([this] { emit signInFailed(noConnection_); });
 			return;
 		}
 		post([this, account] { emit signedIn(account); });
@@ -78,23 +76,16 @@ void Kick::exchange(const QString &code, const QString &verifier)
 void Kick::sync(const Account &account, const QString &title, const QString &category)
 {
 	start([this, account, title, category] {
-		const Http::Response refresh = Http::send("POST", AUTH, formHeaders(),
-							  KickApi::form({{"grant_type", "refresh_token"},
-									 {"client_id", KickApi::CLIENT_ID},
-									 {"client_secret", KICK_CLIENT_SECRET},
-									 {"refresh_token", account.refreshToken}})
-								  .toStdString(),
-							  cancel_);
-		KickApi::Tokens tokens;
-		if (Http::signedOut(refresh.status)) {
-			post([this] { emit syncFailed(SIGNED_OUT, QString(), true); });
+		OAuth::Tokens tokens;
+		if (!refreshOrFail(AUTH,
+				   KickApi::form({{"grant_type", "refresh_token"},
+						  {"client_id", KickApi::CLIENT_ID},
+						  {"client_secret", KICK_CLIENT_SECRET},
+						  {"refresh_token", account.refreshToken}})
+					   .toStdString(),
+				   account.refreshToken, false, tokens))
 			return;
-		}
-		if (!refresh.ok || refresh.status != 200 || !KickApi::parseTokens(bytes(refresh.body), tokens)) {
-			post([this, account] { emit syncFailed(NO_CONNECTION, account.refreshToken, false); });
-			return;
-		}
-		const QString next = tokens.refresh.isEmpty() ? account.refreshToken : tokens.refresh;
+		const QString next = tokens.refresh;
 		const auto fail = [this, next](const QString &message) {
 			post([this, message, next] { emit syncFailed(message, next, false); });
 		};
@@ -105,7 +96,7 @@ void Kick::sync(const Account &account, const QString &title, const QString &cat
 				Http::send("GET", API + "/v2/categories?name=" + KickApi::percent(category).toStdString(),
 					   jsonHeaders(tokens.access), {}, cancel_);
 			if (!search.ok)
-				return fail(NO_CONNECTION);
+				return fail(noConnection_);
 			categoryId = KickApi::pickCategory(bytes(search.body), category);
 			if (categoryId <= 0)
 				return fail(QStringLiteral("Kick has no category called %1. Check the spelling.").arg(category));
@@ -114,10 +105,9 @@ void Kick::sync(const Account &account, const QString &title, const QString &cat
 		const Http::Response patch = Http::send("PATCH", API + "/v1/channels", jsonHeaders(tokens.access),
 							KickApi::channelPatch(title, categoryId).toStdString(), cancel_);
 		if (!patch.ok)
-			return fail(NO_CONNECTION);
+			return fail(noConnection_);
 		if (patch.status != 204 && patch.status != 200) {
-			const QString reason =
-				QJsonDocument::fromJson(bytes(patch.body)).object().value("message").toString();
+			const QString reason = KickApi::message(bytes(patch.body));
 			return fail(reason.isEmpty() ? QStringLiteral("Kick didn't accept the change. Try again.")
 						     : QStringLiteral("Kick didn't accept the change: %1").arg(reason));
 		}

@@ -1,28 +1,19 @@
 #include "multistream-dock.hpp"
 
 #include <QDesktopServices>
-#include <QFileInfo>
 #include <QJsonArray>
-#include <QJsonDocument>
-#include <QLabel>
 #include <QSet>
 #include <QTimer>
 #include <QUrl>
-#include <QVBoxLayout>
 
 #include <obs-module.h>
 #include <plugin-support.h>
 
 #include "settings-store.hpp"
-#include "core/third-party/browser-panel.hpp"
 
 namespace {
 
 constexpr int MAIN_SERVICE_POLL_MS = 2000;
-constexpr int BROWSER_INIT_POLL_MS = 50;
-constexpr const char *TITLE_PREFIX = "stk:";
-// The longest real command is a save with a key and URL at their limits, well under this.
-constexpr int MAX_COMMAND_LENGTH = 8 * 1024;
 
 QString stateName(ExtraStreams::State state)
 {
@@ -41,11 +32,6 @@ QString stateName(ExtraStreams::State state)
 	return QStringLiteral("idle");
 }
 
-std::string pageUrlString(const QString &file)
-{
-	return QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded).toStdString();
-}
-
 // Strips whitespace a paste may carry; Validation rejects anything else unusual.
 QString pastedValue(const QJsonValue &value)
 {
@@ -54,14 +40,16 @@ QString pastedValue(const QJsonValue &value)
 
 } // namespace
 
-MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(this)
+MultistreamDock::MultistreamDock(QWidget *parent)
+	: BridgeDock("docks/multistream.html", "STK Multistream", parent),
+	  streams_(this)
 {
 	std::vector<DestinationConfig> configs;
 	for (const Platform &platform : PLATFORMS) {
 		DestinationConfig config;
 		config.id = QString::fromUtf8(platform.id);
 		config.name = QString::fromUtf8(platform.name);
-		config.keyLink = QString::fromUtf8(platform.keyPage);
+		config.keyPage = QString::fromUtf8(platform.keyPage);
 		if (platform.defaultServer)
 			config.defaultServer = QString::fromUtf8(platform.defaultServer);
 		configs.push_back(config);
@@ -72,17 +60,6 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 		Row row;
 		row.config = config;
 		rows_.push_back(row);
-	}
-
-	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(0, 0, 0, 0);
-	if (!createPage()) {
-		auto *notice = new QLabel(QStringLiteral("STK Multistream needs OBS's browser support (obs-browser), "
-							 "which isn't available in this copy of OBS."),
-					  this);
-		notice->setWordWrap(true);
-		notice->setMargin(12);
-		layout->addWidget(notice);
 	}
 
 	connect(&streams_, &ExtraStreams::stateChanged, this, &MultistreamDock::onExtraState);
@@ -106,71 +83,8 @@ MultistreamDock::~MultistreamDock()
 	obs_frontend_remove_event_callback(frontendCallback, this);
 }
 
-bool MultistreamDock::createPage()
-{
-	// Kept for the life of OBS, as OBS keeps its own: the browser widgets come from it.
-	static QCef *cef = obs_browser_init_panel();
-	if (!cef)
-		return false;
-
-	char *path = obs_module_file("docks/multistream.html");
-	if (!path) {
-		obs_log(LOG_WARNING, "The dock page (data/docks/multistream.html) is missing from the plugin");
-		return false;
-	}
-	// Always the bundled page on disk: it is never loaded from the network.
-	pageFile_ = QString::fromUtf8(path);
-	bfree(path);
-
-	// Safe to call more than once. Browser start-up finishes in the background; waiting for it here
-	// could block the UI thread CEF itself needs on some platforms, so check back until it's ready.
-	cef->init_browser();
-	auto *waitTimer = new QTimer(this);
-	connect(waitTimer, &QTimer::timeout, this, [this, waitTimer] {
-		if (!cef->initialized())
-			return;
-		waitTimer->deleteLater();
-
-		page_ = cef->create_widget(this, pageUrlString(pageFile_), nullptr);
-		if (!page_) {
-			obs_log(LOG_WARNING, "Could not create the dock's browser panel");
-			return;
-		}
-		// String-based connections: QCefWidget's meta-object lives in obs-browser, not in this plugin.
-		connect(page_, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
-		connect(page_, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
-		layout()->addWidget(page_);
-	});
-	waitTimer->start(BROWSER_INIT_POLL_MS);
-	return true;
-}
-
-void MultistreamDock::onPageUrl(const QString &url)
-{
-	// The page has no links of its own, so anywhere else got there by accident: go back. CEF reports
-	// the address percent-encoded, so compare files, not strings.
-	const QUrl current(url);
-	if (current.isEmpty() || current.scheme() == QLatin1String("about"))
-		return;
-	if (current.isLocalFile() && QFileInfo(current.toLocalFile()) == QFileInfo(pageFile_))
-		return;
-	pageReady_ = false;
-	page_->setURL(pageUrlString(pageFile_));
-}
-
-void MultistreamDock::sendToPage(const QJsonObject &message)
-{
-	if (!page_)
-		return;
-	const QByteArray json = QJsonDocument(message).toJson(QJsonDocument::Compact);
-	page_->executeJavaScript("window.stkReceive && window.stkReceive(" + json.toStdString() + ");");
-}
-
 void MultistreamDock::pushState()
 {
-	if (!pageReady_)
-		return;
-
 	QJsonArray platforms;
 	for (const Row &row : rows_) {
 		const bool configured = row.config.isConfigured();
@@ -195,27 +109,7 @@ void MultistreamDock::pushState()
 		 }},
 		{"platforms", platforms},
 	};
-	sendToPage(QJsonObject{{"type", "state"}, {"state", state}});
-}
-
-void MultistreamDock::onPageTitle(const QString &title)
-{
-	// Only the page's own commands; its plain title and anything malformed are ignored.
-	if (!title.startsWith(QLatin1String(TITLE_PREFIX)) || title.size() > MAX_COMMAND_LENGTH)
-		return;
-
-	const QJsonObject command =
-		QJsonDocument::fromJson(title.mid(QLatin1String(TITLE_PREFIX).size()).toUtf8()).object();
-	const QJsonValue seq = command.value("seq");
-	if (!seq.isDouble())
-		return;
-
-	const QString problem = handleCommand(command);
-	QJsonObject ack{{"type", "ack"}, {"seq", seq}};
-	if (!problem.isEmpty())
-		ack.insert("error", problem);
-	sendToPage(ack);
-	pushState();
+	sendState(state);
 }
 
 MultistreamDock::Row *MultistreamDock::findRow(const QString &id)
@@ -230,10 +124,6 @@ MultistreamDock::Row *MultistreamDock::findRow(const QString &id)
 QString MultistreamDock::handleCommand(const QJsonObject &command)
 {
 	const QString type = command.value("type").toString();
-	if (type == "ready") {
-		pageReady_ = true;
-		return QString();
-	}
 	if (type == "setOrder")
 		return streamingActive_ ? QStringLiteral("Stop streaming to change this.")
 					: setOrder(command.value("order").toArray());
@@ -243,8 +133,8 @@ QString MultistreamDock::handleCommand(const QJsonObject &command)
 		return QStringLiteral("Unknown platform.");
 
 	if (type == "openKeyPage") {
-		// keyLink comes from PLATFORMS, never from the page.
-		QDesktopServices::openUrl(QUrl(row->config.keyLink));
+		// keyPage comes from PLATFORMS, never from the page.
+		QDesktopServices::openUrl(QUrl(row->config.keyPage));
 		return QString();
 	}
 

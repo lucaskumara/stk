@@ -2,19 +2,17 @@
 
 #include <QString>
 
-#include "accounts-store.hpp"
-#include "core/worker.hpp"
+#include "account-service.hpp"
 
 // Signs in to Twitch and sets the channel's title and category, on a worker thread. One job at a time;
 // results arrive on the Qt thread through the signals.
 //
 // Sign-in is Twitch's device code flow: Twitch gives a short code, the user approves it at
 // twitch.tv/activate in their browser, and the plugin polls until they have. No client secret.
-class Twitch : public Worker {
+class Twitch : public AccountService {
 	Q_OBJECT
 
 public:
-
 	explicit Twitch(QObject *parent = nullptr);
 	~Twitch() override;
 
@@ -26,9 +24,4 @@ public:
 
 signals:
 	void codeReady(const QString &userCode, const QString &uri);
-	void signedIn(const Account &account);
-	void signInFailed(const QString &message);
-	void synced(const QString &refreshToken);
-	// An empty refreshToken with signedOut means the sign-in is gone and must be done again.
-	void syncFailed(const QString &message, const QString &refreshToken, bool signedOut);
 };

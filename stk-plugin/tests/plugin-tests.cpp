@@ -86,9 +86,12 @@ static void readsTwitchAnswers()
 	CHECK(!TwitchApi::parseDevice(R"({"device_code":"d","user_code":"A","verification_uri":"https://evil.example/activate"})", device));
 	CHECK(!TwitchApi::parseDevice(R"({"device_code":"d","user_code":"A","verification_uri":"http://www.twitch.tv/activate"})", device));
 
-	TwitchApi::Tokens tokens;
-	CHECK(TwitchApi::parseTokens(R"({"access_token":"a","refresh_token":"r"})", tokens) && tokens.refresh == "r");
-	CHECK(!TwitchApi::parseTokens(R"({"status":400,"message":"authorization_pending"})", tokens));
+	OAuth::Tokens tokens;
+	CHECK(OAuth::parseTokens(R"({"access_token":"a","refresh_token":"r"})", tokens, true) && tokens.refresh == "r");
+	CHECK(!OAuth::parseTokens(R"({"status":400,"message":"authorization_pending"})", tokens, true));
+	// A sign-in (or Twitch's refresh) without a refresh token fails; Kick's and Google's refresh may omit it.
+	CHECK(!OAuth::parseTokens(R"({"access_token":"a"})", tokens, true));
+	CHECK(OAuth::parseTokens(R"({"access_token":"a"})", tokens, false) && tokens.refresh.isEmpty());
 	CHECK(TwitchApi::message(R"({"status":400,"message":"authorization_pending"})") == "authorization_pending");
 
 	CHECK(TwitchApi::first(R"({"data":[{"id":"509658","name":"Just Chatting"}]})", "id") == "509658");
@@ -155,9 +158,9 @@ static void readsKickAnswers()
 	CHECK(id == "123456" && name == "streamer");
 	CHECK(!KickApi::parseUser(R"({"data":[]})", id, name));
 
-	KickApi::Tokens tokens;
-	CHECK(KickApi::parseTokens(R"({"access_token":"a","refresh_token":"r","expires_in":3600})", tokens));
-	CHECK(KickApi::parseTokens(R"({"access_token":"a"})", tokens) && tokens.refresh.isEmpty());
+	OAuth::Tokens tokens;
+	CHECK(OAuth::parseTokens(R"({"access_token":"a","refresh_token":"r","expires_in":3600})", tokens, false));
+	CHECK(KickApi::message(R"({"message":"Invalid category"})") == "Invalid category");
 
 	const QByteArray categories = R"({"data":[{"id":5,"name":"Valorant Mobile"},{"id":7,"name":"VALORANT"}]})";
 	CHECK(KickApi::pickCategory(categories, "valorant") == 7);

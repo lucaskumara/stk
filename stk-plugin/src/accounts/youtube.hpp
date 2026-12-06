@@ -4,8 +4,7 @@
 
 #include <QString>
 
-#include "accounts-store.hpp"
-#include "core/worker.hpp"
+#include "account-service.hpp"
 
 class Loopback;
 
@@ -15,11 +14,10 @@ class Loopback;
 // Sign-in is Google's OAuth for desktop apps with PKCE, through Loopback like Kick. Google requires the
 // client secret even so (it isn't treated as secret for desktop apps), built in from youtube-secret.txt.
 // YouTube's API can't set the game, so the category isn't synced.
-class YouTube : public Worker {
+class YouTube : public AccountService {
 	Q_OBJECT
 
 public:
-
 	explicit YouTube(QObject *parent = nullptr);
 	~YouTube() override;
 
@@ -31,13 +29,6 @@ public:
 	void cancel();
 	// description is set only when given.
 	void sync(const Account &account, const QString &title, const std::optional<QString> &description);
-
-signals:
-	void signedIn(const Account &account);
-	void signInFailed(const QString &message);
-	void synced(const QString &refreshToken);
-	// An empty refreshToken with signedOut means the sign-in is gone and must be done again.
-	void syncFailed(const QString &message, const QString &refreshToken, bool signedOut);
 
 private:
 	void exchange(const QString &code, const QString &verifier);

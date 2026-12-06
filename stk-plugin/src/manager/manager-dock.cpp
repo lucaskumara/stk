@@ -1,27 +1,17 @@
 #include "manager-dock.hpp"
 
 #include <QDesktopServices>
-#include <QFileInfo>
-#include <cstring>
 #include <QJsonArray>
-#include <QJsonDocument>
-#include <QLabel>
-#include <QTimer>
 #include <QUrl>
-#include <QVBoxLayout>
+#include <cstring>
 
 #include <obs-module.h>
 #include <plugin-support.h>
 
-#include "manager-fields.hpp"
 #include "core/platforms.hpp"
-#include "core/third-party/browser-panel.hpp"
+#include "manager-fields.hpp"
 
 namespace {
-
-constexpr int BROWSER_INIT_POLL_MS = 50;
-constexpr const char *TITLE_PREFIX = "stk:";
-constexpr int MAX_COMMAND_LENGTH = 4 * 1024;
 
 QString platformName(const char *id)
 {
@@ -31,32 +21,26 @@ QString platformName(const char *id)
 	return QString::fromUtf8(id);
 }
 
-std::string urlString(const QString &file)
-{
-	return QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded).toStdString();
-}
-
 } // namespace
 
-template<class S>
-void ManagerDock::wire(S &service, Account &account, Progress &progress)
+void ManagerDock::wire(AccountService &service, Account &account, Progress &progress)
 {
-	connect(&service, &S::signedIn, this, [this, &account, &progress](const Account &signedIn) {
+	connect(&service, &AccountService::signedIn, this, [this, &account, &progress](const Account &signedIn) {
 		account = signedIn;
 		AccountsStore::save(accounts_);
 		setResult(progress, QStringLiteral("idle"), {});
 	});
-	connect(&service, &S::signInFailed, this, [this, &progress](const QString &message) {
+	connect(&service, &AccountService::signInFailed, this, [this, &progress](const QString &message) {
 		setResult(progress, QStringLiteral("failed"), message);
 	});
-	connect(&service, &S::synced, this, [this, &account, &progress](const QString &refreshToken) {
+	connect(&service, &AccountService::synced, this, [this, &account, &progress](const QString &refreshToken) {
 		// Refresh tokens may work only once: the newest one must be saved or the sign-in is lost.
 		if (!refreshToken.isEmpty())
 			account.refreshToken = refreshToken;
 		AccountsStore::save(accounts_);
 		setResult(progress, QStringLiteral("synced"), {});
 	});
-	connect(&service, &S::syncFailed, this,
+	connect(&service, &AccountService::syncFailed, this,
 		[this, &account, &progress](const QString &message, const QString &refreshToken, bool signedOut) {
 			if (signedOut)
 				account = {};
@@ -68,7 +52,7 @@ void ManagerDock::wire(S &service, Account &account, Progress &progress)
 }
 
 ManagerDock::ManagerDock(QWidget *parent)
-	: QWidget(parent),
+	: BridgeDock("docks/manager.html", "STK Stream Manager", parent),
 	  info_(StreamInfoStore::load()),
 	  accounts_(AccountsStore::load())
 {
@@ -94,98 +78,9 @@ ManagerDock::ManagerDock(QWidget *parent)
 		QDesktopServices::openUrl(QUrl(uri));
 		pushState();
 	});
-
-	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(0, 0, 0, 0);
-	layout->setSpacing(0);
-	if (!createPage()) {
-		auto *notice = new QLabel(QStringLiteral("STK Stream Manager needs OBS's browser support (obs-browser), "
-							 "which isn't available in this copy of OBS."),
-					  this);
-		notice->setWordWrap(true);
-		notice->setMargin(12);
-		layout->addWidget(notice);
-	}
 }
 
 ManagerDock::~ManagerDock() = default;
-
-bool ManagerDock::createPage()
-{
-	// Kept for the life of OBS, as OBS keeps its own: the browser widgets come from it.
-	static QCef *cef = obs_browser_init_panel();
-	if (!cef)
-		return false;
-	cef_ = cef;
-
-	char *path = obs_module_file("docks/manager.html");
-	if (!path) {
-		obs_log(LOG_WARNING, "The dock page (data/docks/manager.html) is missing from the plugin");
-		return false;
-	}
-	pageFile_ = QString::fromUtf8(path);
-	bfree(path);
-
-	cef->init_browser();
-	auto *waitTimer = new QTimer(this);
-	connect(waitTimer, &QTimer::timeout, this, [this, waitTimer] {
-		if (!cef_->initialized())
-			return;
-		waitTimer->deleteLater();
-
-		page_ = cef_->create_widget(this, urlString(pageFile_), nullptr);
-		if (!page_) {
-			obs_log(LOG_WARNING, "Could not create the dock's browser panel");
-			return;
-		}
-		// String-based connections: QCefWidget's meta-object lives in obs-browser, not in this plugin.
-		connect(page_, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
-		connect(page_, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
-		layout()->addWidget(page_);
-	});
-	waitTimer->start(BROWSER_INIT_POLL_MS);
-	return true;
-}
-
-void ManagerDock::onPageUrl(const QString &url)
-{
-	// The page has no links of its own, so anywhere else got there by accident: go back.
-	const QUrl current(url);
-	if (current.isEmpty() || current.scheme() == QLatin1String("about"))
-		return;
-	if (current.isLocalFile() && QFileInfo(current.toLocalFile()) == QFileInfo(pageFile_))
-		return;
-	pageReady_ = false;
-	page_->setURL(urlString(pageFile_));
-}
-
-void ManagerDock::sendToPage(const QJsonObject &message)
-{
-	if (!page_)
-		return;
-	const QByteArray json = QJsonDocument(message).toJson(QJsonDocument::Compact);
-	page_->executeJavaScript("window.stkReceive && window.stkReceive(" + json.toStdString() + ");");
-}
-
-void ManagerDock::onPageTitle(const QString &title)
-{
-	if (!title.startsWith(QLatin1String(TITLE_PREFIX)) || title.size() > MAX_COMMAND_LENGTH)
-		return;
-
-	const QJsonObject command =
-		QJsonDocument::fromJson(title.mid(QLatin1String(TITLE_PREFIX).size()).toUtf8()).object();
-	const QJsonValue seq = command.value("seq");
-	if (!seq.isDouble())
-		return;
-
-	const QString problem = handleCommand(command);
-	QJsonObject ack{{"type", "ack"}, {"seq", seq}};
-	if (!problem.isEmpty())
-		ack.insert("error", problem);
-	sendToPage(ack);
-	pushState();
-}
-
 
 void ManagerDock::setResult(Progress &progress, const QString &sync, const QString &error)
 {
@@ -212,9 +107,6 @@ bool ManagerDock::isConnected(const QString &platformId) const
 
 void ManagerDock::pushState()
 {
-	if (!pageReady_)
-		return;
-
 	QJsonArray platforms;
 	for (const Platform &platform : PLATFORMS) {
 		const QString id = QString::fromUtf8(platform.id);
@@ -239,7 +131,7 @@ void ManagerDock::pushState()
 				{"description", info_.description},
 				{"added", QJsonArray::fromStringList(info_.added)},
 				{"platforms", platforms}};
-	sendToPage(QJsonObject{{"type", "state"}, {"state", state}});
+	sendState(state);
 }
 
 QString ManagerDock::connectPlatform(const QString &id)
@@ -315,10 +207,6 @@ QString ManagerDock::syncAll()
 QString ManagerDock::handleCommand(const QJsonObject &command)
 {
 	const QString type = command.value("type").toString();
-	if (type == QLatin1String("ready")) {
-		pageReady_ = true;
-		return {};
-	}
 	if (type == QLatin1String("setInfo")) {
 		info_.title = Fields::clip(command.value("title").toString(), Fields::MAX_TITLE);
 		info_.category = Fields::clip(command.value("category").toString(), Fields::MAX_CATEGORY);

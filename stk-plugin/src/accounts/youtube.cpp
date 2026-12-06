@@ -7,9 +7,6 @@
 
 namespace {
 
-const QString NO_CONNECTION = QStringLiteral("Couldn't reach YouTube. Check your connection and try again.");
-const QString SIGNED_OUT = QStringLiteral("Your YouTube sign-in has expired. Connect YouTube again.");
-
 const std::string TOKEN = "https://oauth2.googleapis.com/token";
 const std::string API = "https://www.googleapis.com/youtube/v3";
 
@@ -27,7 +24,7 @@ QString refused(const Http::Response &response)
 } // namespace
 
 YouTube::YouTube(QObject *parent)
-	: Worker(parent),
+	: AccountService(QStringLiteral("YouTube"), parent),
 	  loopback_(new Loopback(QStringLiteral("YouTube"), YouTubeApi::PORT, this))
 {
 	connect(loopback_, &Loopback::codeReceived, this, &YouTube::exchange);
@@ -66,10 +63,9 @@ void YouTube::exchange(const QString &code, const QString &verifier)
 									  {"code", code}})
 								.toStdString(),
 							cancel_);
-		YouTubeApi::Tokens tokens;
-		if (!token.ok || token.status != 200 || !YouTubeApi::parseTokens(bytes(token.body), tokens) ||
-		    tokens.refresh.isEmpty()) {
-			post([this] { emit signInFailed(NO_CONNECTION); });
+		OAuth::Tokens tokens;
+		if (!token.ok || token.status != 200 || !OAuth::parseTokens(bytes(token.body), tokens, true)) {
+			post([this] { emit signInFailed(noConnection_); });
 			return;
 		}
 		const Http::Response channel = Http::send("GET", API + "/channels?part=snippet&mine=true",
@@ -77,7 +73,7 @@ void YouTube::exchange(const QString &code, const QString &verifier)
 		Account account;
 		account.refreshToken = tokens.refresh;
 		if (!channel.ok || channel.status != 200) {
-			post([this] { emit signInFailed(NO_CONNECTION); });
+			post([this] { emit signInFailed(noConnection_); });
 			return;
 		}
 		if (!YouTubeApi::parseChannel(bytes(channel.body), account.userId, account.login)) {
@@ -101,21 +97,16 @@ void YouTube::sync(const Account &account, const QString &title, const std::opti
 			return fail(QStringLiteral("YouTube titles can be at most %1 characters.").arg(YouTubeApi::MAX_TITLE),
 				    account.refreshToken);
 
-		const Http::Response refresh = Http::send("POST", TOKEN, formHeaders(),
-							  YouTubeApi::form({{"grant_type", "refresh_token"},
-									    {"client_id", YouTubeApi::CLIENT_ID},
-									    {"client_secret", YOUTUBE_CLIENT_SECRET},
-									    {"refresh_token", account.refreshToken}})
-								  .toStdString(),
-							  cancel_);
-		YouTubeApi::Tokens tokens;
-		if (Http::signedOut(refresh.status)) {
-			post([this] { emit syncFailed(SIGNED_OUT, QString(), true); });
+		OAuth::Tokens tokens;
+		if (!refreshOrFail(TOKEN,
+				   YouTubeApi::form({{"grant_type", "refresh_token"},
+						     {"client_id", YouTubeApi::CLIENT_ID},
+						     {"client_secret", YOUTUBE_CLIENT_SECRET},
+						     {"refresh_token", account.refreshToken}})
+					   .toStdString(),
+				   account.refreshToken, false, tokens))
 			return;
-		}
-		if (!refresh.ok || refresh.status != 200 || !YouTubeApi::parseTokens(bytes(refresh.body), tokens))
-			return fail(NO_CONNECTION, account.refreshToken);
-		const QString next = tokens.refresh.isEmpty() ? account.refreshToken : tokens.refresh;
+		const QString next = tokens.refresh;
 
 		// The live broadcast if there is one, else the next scheduled one.
 		std::optional<YouTubeApi::Broadcast> broadcast;
@@ -125,7 +116,7 @@ void YouTube::sync(const Account &account, const QString &title, const std::opti
 				API + "/liveBroadcasts?part=snippet&broadcastType=all&maxResults=1&broadcastStatus=" + status,
 				jsonHeaders(tokens.access), {}, cancel_);
 			if (!list.ok)
-				return fail(NO_CONNECTION, next);
+				return fail(noConnection_, next);
 			if (list.status != 200)
 				return fail(refused(list), next);
 			broadcast = YouTubeApi::firstBroadcast(bytes(list.body));
@@ -141,7 +132,7 @@ void YouTube::sync(const Account &account, const QString &title, const std::opti
 			Http::send("PUT", API + "/liveBroadcasts?part=snippet", jsonHeaders(tokens.access),
 				   YouTubeApi::broadcastUpdate(*broadcast, title, description).toStdString(), cancel_);
 		if (!put.ok)
-			return fail(NO_CONNECTION, next);
+			return fail(noConnection_, next);
 		if (put.status != 200)
 			return fail(refused(put), next);
 		post([this, next] { emit synced(next); });

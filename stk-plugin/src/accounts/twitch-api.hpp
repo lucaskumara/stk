@@ -44,19 +44,6 @@ inline bool parseDevice(const QByteArray &json, DeviceCode &device)
 	       (host == QLatin1String("twitch.tv") || host.endsWith(QLatin1String(".twitch.tv")));
 }
 
-struct Tokens {
-	QString access;
-	QString refresh;
-};
-
-inline bool parseTokens(const QByteArray &json, Tokens &tokens)
-{
-	const QJsonObject root = QJsonDocument::fromJson(json).object();
-	tokens.access = root.value("access_token").toString();
-	tokens.refresh = root.value("refresh_token").toString();
-	return !tokens.access.isEmpty() && !tokens.refresh.isEmpty();
-}
-
 // Twitch's error bodies carry a "message", such as "authorization_pending".
 inline QString message(const QByteArray &json)
 {

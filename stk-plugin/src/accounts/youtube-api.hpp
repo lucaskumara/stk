@@ -45,20 +45,6 @@ inline QUrl authorizeUrl(const QString &codeChallenge, const QString &state)
 	return url;
 }
 
-struct Tokens {
-	QString access;
-	// Google sends one at sign-in, and usually not on refresh; then the old one stays.
-	QString refresh;
-};
-
-inline bool parseTokens(const QByteArray &json, Tokens &tokens)
-{
-	const QJsonObject root = QJsonDocument::fromJson(json).object();
-	tokens.access = root.value("access_token").toString();
-	tokens.refresh = root.value("refresh_token").toString();
-	return !tokens.access.isEmpty();
-}
-
 // The signed-in channel, from GET /channels?part=snippet&mine=true: items[0].id and snippet.title.
 inline bool parseChannel(const QByteArray &json, QString &channelId, QString &name)
 {

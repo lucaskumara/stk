@@ -4,34 +4,22 @@
 #include <vector>
 
 #include <QJsonObject>
-#include <QWidget>
 
-#include "accounts/kick.hpp"
 #include "accounts/accounts-store.hpp"
-#include "settings-store.hpp"
+#include "accounts/kick.hpp"
 #include "accounts/twitch.hpp"
 #include "accounts/youtube.hpp"
+#include "core/bridge-dock.hpp"
+#include "settings-store.hpp"
 
-struct QCef;
-class QCefWidget;
-
-// The dock is one browser panel showing the page (data/docks/manager.html, built from dock-ui/). It is
-// bundled with the plugin and never loads anything from the web.
-//
-// The page and C++ talk like STK Multistream's dock:
-//   page -> C++: the page sets document.title to "stk:" + JSON command; we read titleChanged.
-//   C++ -> page: we run window.stkReceive(<json>) with the state or an ack for a command.
-// Twitch, YouTube and Kick can sign in and sync.
-class ManagerDock : public QWidget {
+// The Stream Manager dock: its page (manager.html), the stream info and the platform sign-ins.
+// Twitch, YouTube and Kick can sign in and sync. Sign-in tokens never go to the page.
+class ManagerDock : public BridgeDock {
 	Q_OBJECT
 
 public:
 	explicit ManagerDock(QWidget *parent = nullptr);
 	~ManagerDock() override;
-
-private slots:
-	void onPageTitle(const QString &title);
-	void onPageUrl(const QString &url);
 
 private:
 	// What the page shows for one platform besides its account.
@@ -44,10 +32,8 @@ private:
 		QString error;
 	};
 
-	bool createPage();
-	void sendToPage(const QJsonObject &message);
-	void pushState();
-	QString handleCommand(const QJsonObject &command);
+	void pushState() override;
+	QString handleCommand(const QJsonObject &command) override;
 	QString connectPlatform(const QString &id);
 	QString cancelConnect(const QString &id);
 	QString disconnectPlatform(const QString &id);
@@ -58,7 +44,7 @@ private:
 		QString id;
 		Account *account;
 		Progress *progress;
-		Worker *worker;
+		AccountService *worker;
 		// False when this build has no client secret for the platform.
 		bool available;
 		std::function<void()> signIn;
@@ -69,8 +55,7 @@ private:
 	// Null for an unknown id.
 	const Service *service(const QString &platformId) const;
 	bool isConnected(const QString &platformId) const;
-	template<class S>
-	void wire(S &service, Account &account, Progress &progress);
+	void wire(AccountService &service, Account &account, Progress &progress);
 	void setResult(Progress &progress, const QString &sync, const QString &error);
 
 	StreamInfoStore::StreamInfo info_;
@@ -82,8 +67,4 @@ private:
 	Progress youtubeProgress_;
 	Progress kickProgress_;
 	std::vector<Service> services_;
-	QCef *cef_ = nullptr;
-	QCefWidget *page_ = nullptr;
-	QString pageFile_;
-	bool pageReady_ = false;
 };
