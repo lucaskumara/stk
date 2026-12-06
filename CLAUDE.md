@@ -6,12 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `stk-multistream/`: OBS Studio plugin (C++/Qt). Read `stk-multistream/CLAUDE.md` before working on it.
 - `stk-chat/`: OBS Studio plugin (C++/Qt) showing platform chats in a dock. Read `stk-chat/CLAUDE.md` before working on it.
+- `stk-stream-manager/`: OBS Studio plugin (C++/Qt) to set stream info once and sync it to each platform. Read `stk-stream-manager/CLAUDE.md` before working on it.
 - `stk-website/`: the download website (static Svelte + Vite page). Read `stk-website/CLAUDE.md` before working on it.
 
 Each project is built on its own: run its commands from inside its folder. There is no root build.
 
 ```powershell
-# A plugin (stk-multistream/ or stk-chat/): configure, build, then run its C++ checks
+# A plugin (stk-multistream/, stk-chat/ or stk-stream-manager/): configure, build, then run its C++ checks
 cmake --preset windows-x64
 cmake --build --preset windows-x64 --config RelWithDebInfo
 ctest --test-dir build_x64 -C RelWithDebInfo --output-on-failure
@@ -28,7 +29,7 @@ Tests:
 
 CI: `.github/workflows/web.yml` is the only workflow (workflows have to live at the repo root). It checks, tests, builds and publishes `stk-website` to GitHub Pages: on pushes to main that touch `stk-website/` or the workflow, and again from main whenever a release is published, because the download links come from the releases. The plugins' tests run only locally.
 
-Release tags are prefixed per project (`multistream-v1.2.3`, `chat-v0.1.0`); the website finds each plugin's newest release by that prefix.
+Release tags are prefixed per project (`multistream-v1.2.3`, `chat-v0.1.0`, `stream-manager-v0.1.0`); the website finds each plugin's newest release by that prefix.
 
 ## Shared by both plugins, but not shared files
 
@@ -47,7 +48,7 @@ The OBS plugin docs (https://docs.obsproject.com/plugins) are the reference for 
 
 ## Dev servers
 
-`.claude/launch.json` defines `multistream-dock-ui` (port 5178) and `chat-dock-ui` (port 5179), each running `npm run dev` in its `dock-ui/` against a mock OBS, and `web` (port 5180) for `stk-website`. Use these with the preview tools to check UI changes.
+`.claude/launch.json` defines `multistream-dock-ui` (port 5178), `chat-dock-ui` (port 5179) and `stream-manager-dock-ui` (port 5181), each running `npm run dev` in its `dock-ui/` against a mock OBS, and `web` (port 5180) for `stk-website`. Use these with the preview tools to check UI changes.
 
 ## Design
 

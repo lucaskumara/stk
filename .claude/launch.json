@@ -14,6 +14,12 @@
       "port": 5179
     },
     {
+      "name": "stream-manager-dock-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "stk-stream-manager/dock-ui", "run", "dev"],
+      "port": 5181
+    },
+    {
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "stk-website", "run", "dev"],
