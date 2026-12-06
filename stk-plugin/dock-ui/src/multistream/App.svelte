@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { connect, send } from './bridge';
+  import Reorderable from '../lib/Reorderable.svelte';
+  import { reorder } from '../lib/reorder';
   import PlatformRow from './PlatformRow.svelte';
   import type { DockState, PlatformId } from './types';
 
   let dock = $state<DockState | null>(null);
   let openId = $state<PlatformId | null>(null);
-  let dragId = $state<PlatformId | null>(null);
-  let overId = $state<PlatformId | null>(null);
 
   onMount(() =>
     connect((next) => {
@@ -18,21 +18,16 @@
   );
 
   const mainId = $derived(dock?.main.platformId ?? null);
+  const streaming = $derived(!!dock?.streaming);
   const mainLive = $derived(
     !!dock?.streaming && (mainId ? dock.platforms.find((p) => p.id === mainId)?.state === 'live' : true),
   );
 
   function move(id: PlatformId, toIndex: number) {
     if (!dock) return;
-    const order = dock.platforms.map((p) => p.id).filter((o) => o !== id);
-    order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, id);
     // Reorder right away; OBS's next state push confirms it.
-    dock.platforms = order.map((o) => dock!.platforms.find((p) => p.id === o)!);
-    void send({ type: 'setOrder', order });
-  }
-
-  function dragEnd() {
-    dragId = overId = null;
+    dock.platforms = reorder(dock.platforms, id, toIndex);
+    void send({ type: 'setOrder', order: dock.platforms.map((item) => item.id) });
   }
 </script>
 
@@ -63,44 +58,20 @@
       </div>
     {/if}
 
-    <div class="list" role="list">
-      {#each dock.platforms as platform, i (platform.id)}
-        {@const open = openId === platform.id}
-        <div
-          class="row"
-          class:dragging={dragId === platform.id}
-          class:drop-target={overId === platform.id && dragId && dragId !== platform.id}
-          role="listitem"
-          draggable={dock.streaming || open ? 'false' : 'true'}
-          ondragstart={(e) => {
-            e.dataTransfer!.effectAllowed = 'move';
-            dragId = platform.id;
-          }}
-          ondragover={(e) => {
-            if (!dragId) return;
-            e.preventDefault();
-            overId = platform.id;
-          }}
-          ondrop={(e) => {
-            e.preventDefault();
-            if (dragId) move(dragId, i);
-            dragEnd();
-          }}
-          ondragend={dragEnd}
-        >
-          <PlatformRow
-            {platform}
-            isMain={platform.id === mainId}
-            streaming={dock.streaming}
-            {open}
-            position={i}
-            count={dock.platforms.length}
-            ontoggleopen={(next) => (openId = next ? platform.id : null)}
-            onmove={(to) => move(platform.id, to)}
-          />
-        </div>
-      {/each}
-    </div>
+    <Reorderable items={dock.platforms} canDrag={(platform) => !streaming && openId !== platform.id} onmove={move}>
+      {#snippet row(platform, i, count)}
+        <PlatformRow
+          {platform}
+          isMain={platform.id === mainId}
+          {streaming}
+          open={openId === platform.id}
+          position={i}
+          {count}
+          ontoggleopen={(next) => (openId = next ? platform.id : null)}
+          onmove={(to) => move(platform.id, to)}
+        />
+      {/snippet}
+    </Reorderable>
   </div>
 {/if}
 
@@ -152,8 +123,4 @@
     color: var(--text);
   }
 
-  .list { flex-grow: 1; min-height: 0; overflow-y: auto; }
-  .row { padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); }
-  .row.dragging { opacity: 0.5; }
-  .row.drop-target { box-shadow: inset 0 2px 0 var(--text); }
 </style>

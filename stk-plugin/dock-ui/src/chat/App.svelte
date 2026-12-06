@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { connect, send } from './bridge';
+  import Reorderable from '../lib/Reorderable.svelte';
+  import { reorder } from '../lib/reorder';
   import ChatRow from './ChatRow.svelte';
   import Logo from '../lib/Logo.svelte';
   import type { ChatState, DockState, Layout, PlatformId, Slot } from './types';
@@ -19,8 +21,6 @@
   const checkingIn = $derived(Math.max(1, Math.ceil((nextCheckAt - now) / 1000)));
   let settingsOpen = $state(false);
   let openId = $state<PlatformId | null>(null);
-  let dragId = $state<PlatformId | null>(null);
-  let overId = $state<PlatformId | null>(null);
 
   const tabs = $derived(dock?.chats.filter((c) => c.enabled) ?? []);
   const anyConfigured = $derived(!!dock?.chats.some((c) => c.configured));
@@ -128,15 +128,9 @@
 
   function move(id: PlatformId, toIndex: number) {
     if (!dock) return;
-    const order = dock.chats.map((c) => c.id).filter((o) => o !== id);
-    order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, id);
     // Reorder right away; OBS's next state push confirms it.
-    dock.chats = order.map((o) => dock!.chats.find((c) => c.id === o)!);
-    void send({ type: 'setOrder', order });
-  }
-
-  function dragEnd() {
-    dragId = overId = null;
+    dock.chats = reorder(dock.chats, id, toIndex);
+    void send({ type: 'setOrder', order: dock.chats.map((item) => item.id) });
   }
 </script>
 
@@ -213,42 +207,18 @@
     </div>
 
     {#if view === 'settings'}
-      <div class="list" role="list">
-        {#each dock.chats as chat, i (chat.id)}
-          {@const open = openId === chat.id}
-          <div
-            class="row"
-            class:dragging={dragId === chat.id}
-            class:drop-target={overId === chat.id && dragId && dragId !== chat.id}
-            role="listitem"
-            draggable={open ? 'false' : 'true'}
-            ondragstart={(e) => {
-              e.dataTransfer!.effectAllowed = 'move';
-              dragId = chat.id;
-            }}
-            ondragover={(e) => {
-              if (!dragId) return;
-              e.preventDefault();
-              overId = chat.id;
-            }}
-            ondrop={(e) => {
-              e.preventDefault();
-              if (dragId) move(dragId, i);
-              dragEnd();
-            }}
-            ondragend={dragEnd}
-          >
-            <ChatRow
-              {chat}
-              {open}
-              position={i}
-              count={dock.chats.length}
-              ontoggleopen={(next) => (openId = next ? chat.id : null)}
-              onmove={(to) => move(chat.id, to)}
-            />
-          </div>
-        {/each}
-      </div>
+      <Reorderable items={dock.chats} canDrag={(chat) => openId !== chat.id} onmove={move}>
+        {#snippet row(chat, i, count)}
+          <ChatRow
+            {chat}
+            open={openId === chat.id}
+            position={i}
+            {count}
+            ontoggleopen={(next) => (openId = next ? chat.id : null)}
+            onmove={(to) => move(chat.id, to)}
+          />
+        {/snippet}
+      </Reorderable>
       <div class="foot">
         <span class="flabel" id="layout-label">Layout</span>
         <div class="seg" role="group" aria-labelledby="layout-label">
@@ -351,11 +321,6 @@
   .channel { font-weight: 400; color: var(--muted); }
   .tab[aria-selected='true'] .channel, .sec-head .channel { color: inherit; }
   .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
-
-  .list { flex-grow: 1; min-height: 0; overflow-y: auto; }
-  .row { padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); }
-  .row.dragging { opacity: 0.5; }
-  .row.drop-target { box-shadow: inset 0 2px 0 var(--text); }
 
   .empty {
     flex-grow: 1;
