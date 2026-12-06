@@ -6,12 +6,16 @@
 #include <cstring>
 #include <iterator>
 
+#include <QFile>
+#include <QTemporaryDir>
+
 #include "accounts/kick-api.hpp"
 #include "accounts/oauth.hpp"
 #include "accounts/twitch-api.hpp"
 #include "accounts/youtube-api.hpp"
 #include "chat/chat-platforms.hpp"
 #include "core/http.hpp"
+#include "core/migration.hpp"
 #include "core/platforms.hpp"
 #include "manager/manager-fields.hpp"
 #include "multistream/destination-config.hpp"
@@ -303,8 +307,43 @@ static void buildsPageUrls()
 	CHECK(Channels::displayName(byId) == "UCabcdefghijklmnopqrstuv");
 }
 
+// Migration
+
+static void writeFile(const QString &path, const char *text)
+{
+	QDir().mkpath(QFileInfo(path).absolutePath());
+	QFile file(path);
+	if (file.open(QIODevice::WriteOnly))
+		file.write(text);
+}
+
+static QByteArray readFile(const QString &path)
+{
+	QFile file(path);
+	return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+static void bringsOverOldSettingsOnce()
+{
+	QTemporaryDir configs; // stands in for OBS's plugin_config/
+	const QString ours = configs.filePath("stk");
+	writeFile(configs.filePath("stk-chat/chats.json"), "old chats");
+	writeFile(configs.filePath("stk-stream-manager/accounts.json"), "old accounts");
+	writeFile(ours + "/accounts.json", "new accounts");
+
+	// Copied only where STK has no file of its own; nothing to copy for Multistream.
+	CHECK(Migration::copyOldSettings(ours).size() == 1);
+	CHECK(readFile(ours + "/chats.json") == "old chats");
+	CHECK(readFile(ours + "/accounts.json") == "new accounts");
+	CHECK(!QFile::exists(ours + "/destinations.json"));
+	// Copied, not moved, and a second start copies nothing.
+	CHECK(QFile::exists(configs.filePath("stk-chat/chats.json")));
+	CHECK(Migration::copyOldSettings(ours).isEmpty());
+}
+
 int main()
 {
+	bringsOverOldSettingsOnce();
 	detectsMainPlatform();
 	checksStreamKeys();
 	checksServerUrls();

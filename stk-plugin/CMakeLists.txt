@@ -42,6 +42,7 @@ target_sources(
     src/core/http.hpp
     src/core/json-file.cpp
     src/core/json-file.hpp
+    src/core/migration.hpp
     src/core/platforms.hpp
     src/core/secret-store.cpp
     src/core/secret-store.hpp
