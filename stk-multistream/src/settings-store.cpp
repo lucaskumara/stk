@@ -104,12 +104,13 @@ void save(const std::vector<DestinationConfig> &configs)
 	QDir().mkpath(QFileInfo(path).absolutePath());
 
 	QSaveFile file(path);
-	// Owner-only before any content is written, so the file is never briefly readable by others.
-	file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
 	if (!file.open(QIODevice::WriteOnly)) {
 		obs_log(LOG_WARNING, "Could not write the settings file");
 		return;
 	}
+	// Owner-only before any content is written. Only after open() is there a file to restrict: called
+	// earlier it does nothing.
+	file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
 	file.write(QJsonDocument(QJsonObject{{"destinations", destinations}}).toJson(QJsonDocument::Compact));
 	if (!file.commit())
 		obs_log(LOG_WARNING, "Could not save the settings file");

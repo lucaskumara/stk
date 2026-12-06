@@ -125,6 +125,9 @@ void saveAccounts(const Accounts &accounts)
 		obs_log(LOG_WARNING, "Could not save sign-ins");
 		return;
 	}
+	// Off Windows the tokens are stored unencrypted. Only after open() is there a file to restrict, and
+	// it is still empty.
+	file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
 	file.write(QJsonDocument(root).toJson());
 	if (!file.commit())
 		obs_log(LOG_WARNING, "Could not save sign-ins");
