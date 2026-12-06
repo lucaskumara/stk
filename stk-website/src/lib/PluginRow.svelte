@@ -15,7 +15,6 @@
     </div>
     <div class="text">
       <p>{plugin.description}</p>
-      <p class="note">Windows only for now.</p>
     </div>
     <PlatformLogos />
   </div>
@@ -59,7 +58,6 @@
   .version { font: 400 12px/18px var(--mono); color: var(--muted); }
   .text { display: flex; flex-direction: column; gap: 2px; }
   p { margin: 0; color: var(--muted); }
-  .note { font-size: 13px; line-height: 20px; }
 
   .get { flex: 0 0 200px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
   .download {
