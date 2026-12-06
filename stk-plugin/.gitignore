@@ -1,0 +1,31 @@
+# Exclude everything
+/*
+
+# Except for default project files
+!/build-aux
+!/cmake
+!/data
+!/dock-ui
+!/src
+!.clang-format
+!.gersemirc
+!.gitignore
+!buildspec.json
+!CMakeLists.txt
+!CMakePresets.json
+!LICENSE
+!README.md
+!CLAUDE.md
+!/tests
+
+# Built from dock-ui/ by `npm run build`
+/data/docks/
+
+# Exclude lock files
+*.lock.json
+
+# Exclude macOS legacy resource forks
+.DS_Store
+
+# Exclude CMake build number cache
+/cmake/.CMakeBuildNumber

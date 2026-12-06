@@ -2,22 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "multistream-dock-ui",
+      "name": "dock-ui",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "stk-multistream/dock-ui", "run", "dev"],
+      "runtimeArgs": ["--prefix", "stk-plugin/dock-ui", "run", "dev"],
       "port": 5178
-    },
-    {
-      "name": "chat-dock-ui",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "stk-chat/dock-ui", "run", "dev"],
-      "port": 5179
-    },
-    {
-      "name": "stream-manager-dock-ui",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "stk-stream-manager/dock-ui", "run", "dev"],
-      "port": 5181
     },
     {
       "name": "web",
