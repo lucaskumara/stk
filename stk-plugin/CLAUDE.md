@@ -34,7 +34,7 @@ Tests: `tests/plugin-tests.cpp` is one Qt-only program, built with the plugin an
 
 ## Architecture
 
-- `plugin-main.cpp`: inits curl, copies the old plugins' settings (`core/migration.hpp`), and in `obs_module_post_load` adds the three docks with `obs_frontend_add_dock_by_id`. A dock whose old plugin is still loaded is skipped (two Multistream docks would stream twice), and once OBS has loaded a message box names the old folders to delete.
+- `plugin-main.cpp`: inits curl, copies the old plugins' settings (`core/migration.hpp`), and in `obs_module_post_load` adds the three docks with `obs_frontend_add_dock_by_id`. A dock whose old plugin is still loaded is skipped (two Multistream docks would stream twice).
 
 ### `src/core/`: shared by every dock
 

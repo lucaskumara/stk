@@ -31,6 +31,6 @@ New-Item -ItemType Directory -Force $dest | Out-Null
 Copy-Item -Recurse -Force "build_x64\rundir\RelWithDebInfo\stk\*" $dest
 ```
 
-If the old plugins are installed, delete their folders (`stk-multistream`, `stk-chat`, `stk-stream-manager`) from `%ProgramData%\obs-studio\plugins\`. Their settings are copied across the first time STK loads; while an old plugin is still there, STK leaves out that dock and says so.
+If the old plugins are installed, delete their folders (`stk-multistream`, `stk-chat`, `stk-stream-manager`) from `%ProgramData%\obs-studio\plugins\`. Their settings are copied across the first time STK loads; while an old plugin is still there, STK leaves out that dock.
 
 Restart OBS, then open the docks from the **Docks** menu. They need OBS's browser support, which the standard Windows and macOS builds include.

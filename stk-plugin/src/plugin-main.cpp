@@ -2,10 +2,6 @@
 #include <obs-frontend-api.h>
 #include <plugin-support.h>
 
-#include <QMainWindow>
-#include <QMessageBox>
-#include <QStringList>
-
 #include <cstring>
 
 #include <curl/curl.h>
@@ -20,9 +16,6 @@ OBS_DECLARE_MODULE()
 
 namespace {
 
-// Old STK plugins still installed beside this one, by title, to tell the user once OBS has started.
-QStringList oldPluginsLoaded;
-
 // The ids are the ones the separate plugins used, so OBS puts each dock back where the user had it.
 template<class Dock> void addDock(const char *id, const char *title)
 {
@@ -31,7 +24,6 @@ template<class Dock> void addDock(const char *id, const char *title)
 		// Multistream docks would start every extra stream twice.
 		if (std::strcmp(old.dockId, id) == 0 && obs_get_module(old.name)) {
 			obs_log(LOG_WARNING, "%s is installed separately; remove it to use STK's %s dock", old.title, title);
-			oldPluginsLoaded.append(QString::fromUtf8(old.name));
 			return;
 		}
 	}
@@ -40,19 +32,6 @@ template<class Dock> void addDock(const char *id, const char *title)
 	// taken), the widget must go: a hidden Multistream dock would still start extra streams.
 	if (!obs_frontend_add_dock_by_id(id, title, dock))
 		delete dock;
-}
-
-void warnAboutOldPlugins(enum obs_frontend_event event, void *)
-{
-	if (event != OBS_FRONTEND_EVENT_FINISHED_LOADING)
-		return;
-	obs_frontend_remove_event_callback(warnAboutOldPlugins, nullptr);
-	QMessageBox::warning(
-		static_cast<QMainWindow *>(obs_frontend_get_main_window()), QStringLiteral("STK"),
-		QStringLiteral("STK now includes Multistream, Chat and Stream Manager, but the separate plugins are "
-			       "still installed, so their docks are shown instead of STK's.\n\nClose OBS, delete "
-			       "these folders from OBS's plugins folder, then start OBS again:\n\n%1")
-			.arg(oldPluginsLoaded.join(QLatin1Char('\n'))));
 }
 
 } // namespace
@@ -72,8 +51,6 @@ void obs_module_post_load(void)
 	addDock<MultistreamDock>("stk-multistream-dock", "STK Multistream");
 	addDock<ChatDock>("stk-chat-dock", "STK Chat");
 	addDock<ManagerDock>("stk-stream-manager-dock", "STK Stream Manager");
-	if (!oldPluginsLoaded.isEmpty())
-		obs_frontend_add_event_callback(warnAboutOldPlugins, nullptr);
 }
 
 void obs_module_unload(void)
