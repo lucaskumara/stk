@@ -75,7 +75,7 @@ private:
 
 	std::vector<Chat> chats_;
 	QString activeId_;
-	QString layout_ = QStringLiteral("tabs");
+	QString layout_; // set from the saved settings in the constructor
 	// Where the page wants each chat shown, by platform id. A chat with no slot is hidden.
 	QMap<QString, QRect> slots_;
 

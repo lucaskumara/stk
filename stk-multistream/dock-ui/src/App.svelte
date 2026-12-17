@@ -18,9 +18,6 @@
   );
 
   const mainId = $derived(dock?.main.platformId ?? null);
-  const mainLive = $derived(
-    !!dock?.streaming && (mainId ? dock.platforms.find((p) => p.id === mainId)?.state === 'live' : true),
-  );
 
   function move(id: PlatformId, toIndex: number) {
     if (!dock) return;
@@ -59,7 +56,7 @@
         </svg>
         <span class="muted">OBS</span>
         <span class="service">{dock.main.displayName || 'Not set'}</span>
-        <span class="muted">{dock.streaming && !mainLive ? 'Connecting…' : 'Main stream'}</span>
+        <span class="muted">Main stream</span>
       </div>
     {/if}
 

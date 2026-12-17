@@ -35,11 +35,10 @@ private:
 	void notify(const QString &id, State state, const QString &message);
 	void failAll(const std::vector<DestinationConfig> &targets, const QString &message);
 
-	static void onStarting(void *data, calldata_t *params);
-	static void onStart(void *data, calldata_t *params);
+	// Connects or disconnects every output signal handler, so the two can't drift apart.
+	static void bindSignals(Target &target, bool connect);
+	template<State S> static void onState(void *data, calldata_t *params);
 	static void onStop(void *data, calldata_t *params);
-	static void onReconnect(void *data, calldata_t *params);
-	static void onReconnectSuccess(void *data, calldata_t *params);
 
 	std::vector<std::unique_ptr<Target>> targets_;
 };

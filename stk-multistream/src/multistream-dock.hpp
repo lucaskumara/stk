@@ -64,7 +64,6 @@ private:
 	QString pageFile_;
 	// The page has said it is ready for state; before that, scripts may run before stkReceive exists.
 	bool pageReady_ = false;
-	QTimer *pollTimer_;
 	ExtraStreams streams_;
 	MainService main_;
 	bool streamingActive_ = false;

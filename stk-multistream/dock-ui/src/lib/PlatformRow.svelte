@@ -34,12 +34,12 @@
 
   // Being live is shown once, in the dock header; a live row keeps its offline text.
   const status = $derived.by(() => {
-    const idle = isMain ? { text: 'Configure in OBS settings', live: false, title: '' } : null;
+    const idle = isMain ? { text: 'Configure in OBS settings', alert: false, title: '' } : null;
     if (!streaming || (!isMain && (!platform.enabled || !platform.configured))) return idle;
     switch (platform.state) {
-      case 'connecting': return { text: 'Connecting…', live: false, title: '' };
-      case 'reconnecting': return { text: 'Reconnecting…', live: false, title: '' };
-      case 'error': return { text: 'Failed', live: true, title: platform.message };
+      case 'connecting': return { text: 'Connecting…', alert: false, title: '' };
+      case 'reconnecting': return { text: 'Reconnecting…', alert: false, title: '' };
+      case 'error': return { text: 'Failed', alert: true, title: platform.message };
       default: return idle;
     }
   });
@@ -128,7 +128,7 @@
   </button>
 
   {#if status}
-    <span class="status" class:live={status.live} class:main={isMain} title={status.title || undefined}>{status.text}</span>
+    <span class="status" class:alert={status.alert} class:main={isMain} title={status.title || undefined}>{status.text}</span>
   {/if}
 
   {#if !isMain}
@@ -242,7 +242,7 @@
   .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .status { font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap; }
-  .status.live { color: var(--red); }
+  .status.alert { color: var(--red); }
   /* The main row has no lock; end its text where the other rows' lock icons end (32px slot, 15px icon). */
   .status.main { padding-right: 8px; }
 

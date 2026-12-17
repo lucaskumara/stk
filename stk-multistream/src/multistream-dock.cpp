@@ -20,6 +20,7 @@ namespace {
 
 constexpr int MAIN_SERVICE_POLL_MS = 2000;
 constexpr int BROWSER_INIT_POLL_MS = 50;
+const QString STOP_FIRST = QStringLiteral("Stop streaming to change this.");
 constexpr const char *TITLE_PREFIX = "stk:";
 // The longest real command is a save with a key and URL at their limits, well under this.
 constexpr int MAX_COMMAND_LENGTH = 8 * 1024;
@@ -71,11 +72,8 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 	if (needsResave)
 		SettingsStore::save(configs);
 
-	for (const DestinationConfig &config : configs) {
-		Row row;
-		row.config = config;
-		rows_.push_back(row);
-	}
+	for (const DestinationConfig &config : configs)
+		rows_.push_back(Row{config});
 
 	auto *layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
@@ -93,13 +91,13 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 	streamingActive_ = obs_frontend_streaming_active();
 	refreshMainService();
 
-	pollTimer_ = new QTimer(this);
+	auto *pollTimer = new QTimer(this);
 	// A hidden dock has nobody to show the result to, so it skips the check and showEvent catches up.
-	connect(pollTimer_, &QTimer::timeout, this, [this] {
+	connect(pollTimer,&QTimer::timeout, this, [this] {
 		if (isVisible())
 			refreshMainService();
 	});
-	pollTimer_->start(MAIN_SERVICE_POLL_MS);
+	pollTimer->start(MAIN_SERVICE_POLL_MS);
 
 	obs_frontend_add_event_callback(frontendCallback, this);
 }
@@ -238,8 +236,7 @@ QString MultistreamDock::handleCommand(const QJsonObject &command)
 		return QString();
 	}
 	if (type == "setOrder")
-		return streamingActive_ ? QStringLiteral("Stop streaming to change this.")
-					: setOrder(command.value("order").toArray());
+		return streamingActive_ ? STOP_FIRST : setOrder(command.value("order").toArray());
 
 	Row *row = findRow(command.value("id").toString());
 	if (!row)
@@ -252,7 +249,7 @@ QString MultistreamDock::handleCommand(const QJsonObject &command)
 	}
 
 	if (streamingActive_)
-		return QStringLiteral("Stop streaming to change this.");
+		return STOP_FIRST;
 	if (row->isMain)
 		return QStringLiteral("This platform is set up in OBS Settings > Stream.");
 

@@ -1,5 +1,5 @@
 // The contract between the dock page and the plugin's C++ side. Keep it in step with the C++ bridge
-// (src/dock-bridge.cpp).
+// (src/multistream-dock.cpp).
 
 export type PlatformId = 'twitch' | 'youtube' | 'kick';
 

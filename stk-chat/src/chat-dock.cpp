@@ -147,7 +147,7 @@ void ChatDock::sendToPage(const QJsonObject &message)
 
 bool ChatDock::chatReady(const Chat &chat) const
 {
-	if (!chat.config.enabled || !chat.config.isConfigured())
+	if (!chat.config.isOn())
 		return false;
 	return !chat.config.isYouTube() || !chat.videoId.isEmpty();
 }
@@ -251,9 +251,10 @@ QString ChatDock::handleCommand(const QJsonObject &command)
 		saveSettings();
 		return QString();
 	}
-	if ((type == "setEnabled" || type == "save") && chat->config.locked)
-		return QStringLiteral("Unlock %1 first.").arg(chat->config.name);
+	const QString locked = QStringLiteral("Unlock %1 first.").arg(chat->config.name);
 	if (type == "setEnabled") {
+		if (chat->config.locked)
+			return locked;
 		if (!chat->config.isConfigured())
 			return QStringLiteral("Add a channel first.");
 		chat->config.enabled = command.value("enabled").toBool();
@@ -263,7 +264,7 @@ QString ChatDock::handleCommand(const QJsonObject &command)
 		return QString();
 	}
 	if (type == "save")
-		return saveChannel(*chat, command.value("channel").toString());
+		return chat->config.locked ? locked : saveChannel(*chat, command.value("channel").toString());
 	return QStringLiteral("Unknown command.");
 }
 
@@ -406,7 +407,7 @@ bool ChatDock::youtubeInView() const
 void ChatDock::scheduleYouTube()
 {
 	Chat *chat = findChat(QStringLiteral("youtube"));
-	if (!chat || !chat->config.enabled || !chat->config.isConfigured()) {
+	if (!chat || !chat->config.isOn()) {
 		youtubeTimer_->stop();
 		return;
 	}
@@ -422,7 +423,7 @@ void ChatDock::scheduleYouTube()
 void ChatDock::checkYouTube()
 {
 	Chat *chat = findChat(QStringLiteral("youtube"));
-	if (!chat || !chat->config.enabled || !chat->config.isConfigured()) {
+	if (!chat || !chat->config.isOn()) {
 		youtubeTimer_->stop();
 		return;
 	}

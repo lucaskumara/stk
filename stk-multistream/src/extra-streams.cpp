@@ -78,12 +78,7 @@ void ExtraStreams::start(const std::vector<DestinationConfig> &targets)
 			obs_output_set_audio_encoder(target->output, audioEncoder, 0);
 			obs_output_set_reconnect_settings(target->output, RECONNECT_RETRIES, RECONNECT_DELAY_SEC);
 
-			signal_handler_t *handler = obs_output_get_signal_handler(target->output);
-			signal_handler_connect(handler, "starting", onStarting, target.get());
-			signal_handler_connect(handler, "start", onStart, target.get());
-			signal_handler_connect(handler, "stop", onStop, target.get());
-			signal_handler_connect(handler, "reconnect", onReconnect, target.get());
-			signal_handler_connect(handler, "reconnect_success", onReconnectSuccess, target.get());
+			bindSignals(*target, true);
 
 			if (!obs_output_start(target->output)) {
 				const char *error = obs_output_get_last_error(target->output);
@@ -107,29 +102,39 @@ void ExtraStreams::stop()
 void ExtraStreams::release()
 {
 	for (const auto &target : targets_) {
-		signal_handler_t *handler = obs_output_get_signal_handler(target->output);
-		signal_handler_disconnect(handler, "starting", onStarting, target.get());
-		signal_handler_disconnect(handler, "start", onStart, target.get());
-		signal_handler_disconnect(handler, "stop", onStop, target.get());
-		signal_handler_disconnect(handler, "reconnect", onReconnect, target.get());
-		signal_handler_disconnect(handler, "reconnect_success", onReconnectSuccess, target.get());
-
+		bindSignals(*target, false);
 		obs_output_release(target->output);
 		obs_service_release(target->service);
 	}
 	targets_.clear();
 }
 
-void ExtraStreams::onStarting(void *data, calldata_t *)
+void ExtraStreams::bindSignals(Target &target, bool connect)
 {
-	auto *target = static_cast<Target *>(data);
-	target->owner->notify(target->id, State::Connecting, QString());
+	static const struct {
+		const char *name;
+		signal_callback_t callback;
+	} SIGNALS[] = {
+		{"starting", onState<State::Connecting>},
+		{"start", onState<State::Live>},
+		{"stop", onStop},
+		{"reconnect", onState<State::Reconnecting>},
+		{"reconnect_success", onState<State::Live>},
+	};
+
+	signal_handler_t *handler = obs_output_get_signal_handler(target.output);
+	for (const auto &signal : SIGNALS) {
+		if (connect)
+			signal_handler_connect(handler, signal.name, signal.callback, &target);
+		else
+			signal_handler_disconnect(handler, signal.name, signal.callback, &target);
+	}
 }
 
-void ExtraStreams::onStart(void *data, calldata_t *)
+template<ExtraStreams::State S> void ExtraStreams::onState(void *data, calldata_t *)
 {
 	auto *target = static_cast<Target *>(data);
-	target->owner->notify(target->id, State::Live, QString());
+	target->owner->notify(target->id, S, QString());
 }
 
 void ExtraStreams::onStop(void *data, calldata_t *params)
@@ -145,16 +150,4 @@ void ExtraStreams::onStop(void *data, calldata_t *params)
 	target->owner->notify(target->id, State::Error,
 			      error && *error ? QString::fromUtf8(error)
 					      : QStringLiteral("Disconnected (error code %1).").arg(code));
-}
-
-void ExtraStreams::onReconnect(void *data, calldata_t *)
-{
-	auto *target = static_cast<Target *>(data);
-	target->owner->notify(target->id, State::Reconnecting, QString());
-}
-
-void ExtraStreams::onReconnectSuccess(void *data, calldata_t *)
-{
-	auto *target = static_cast<Target *>(data);
-	target->owner->notify(target->id, State::Live, QString());
 }

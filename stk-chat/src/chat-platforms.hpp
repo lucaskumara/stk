@@ -11,12 +11,14 @@ struct Platform {
 	const char *name;
 	// Where "Open <platform>" goes; %1 is the channel.
 	const char *channelPage;
+	// The platform's popout chat; %1 is the channel, or for YouTube the live video's id.
+	const char *chatPage;
 };
 
 inline constexpr std::array<Platform, 3> PLATFORMS{{
-	{"twitch", "Twitch", "https://www.twitch.tv/%1"},
-	{"youtube", "YouTube", "https://www.youtube.com/%1"},
-	{"kick", "Kick", "https://kick.com/%1"},
+	{"twitch", "Twitch", "https://www.twitch.tv/%1", "https://www.twitch.tv/popout/%1/chat?popout="},
+	{"youtube", "YouTube", "https://www.youtube.com/%1", "https://www.youtube.com/live_chat?is_popout=1&v=%1"},
+	{"kick", "Kick", "https://kick.com/%1", "https://kick.com/popout/%1/chat"},
 }};
 
 struct ChatConfig {
@@ -31,6 +33,8 @@ struct ChatConfig {
 
 	bool isConfigured() const { return !channel.isEmpty(); }
 	bool isYouTube() const { return id == QLatin1String("youtube"); }
+	// Switched on, with a channel to show.
+	bool isOn() const { return enabled && isConfigured(); }
 };
 
 namespace Channels {
@@ -89,12 +93,13 @@ inline QString normalise(const QString &platformId, QString input, QString &prob
 // The platform's own chat page for a channel. YouTube's needs the live video's id instead.
 inline QString chatUrl(const ChatConfig &config, const QString &youtubeVideoId = QString())
 {
-	if (config.id == QLatin1String("twitch"))
-		return QStringLiteral("https://www.twitch.tv/popout/%1/chat?popout=").arg(config.channel.toLower());
-	if (config.id == QLatin1String("kick"))
-		return QStringLiteral("https://kick.com/popout/%1/chat").arg(config.channel.toLower());
-	if (!youtubeVideoId.isEmpty())
-		return QStringLiteral("https://www.youtube.com/live_chat?is_popout=1&v=%1").arg(youtubeVideoId);
+	if (config.isYouTube() && youtubeVideoId.isEmpty())
+		return QString();
+	const QString arg = config.isYouTube() ? youtubeVideoId : config.channel.toLower();
+	for (const Platform &platform : PLATFORMS) {
+		if (config.id == QLatin1String(platform.id))
+			return QString::fromUtf8(platform.chatPage).arg(arg);
+	}
 	return QString();
 }
 
@@ -111,8 +116,9 @@ inline QString channelPageUrl(const ChatConfig &config)
 // How the channel reads in the dock: YouTube's "channel/UC..." shows as just the id.
 inline QString displayName(const ChatConfig &config)
 {
-	if (config.channel.startsWith(QLatin1String("channel/")))
-		return config.channel.mid(8);
+	const QLatin1String prefix("channel/");
+	if (config.channel.startsWith(prefix))
+		return config.channel.mid(prefix.size());
 	return config.channel;
 }
 
