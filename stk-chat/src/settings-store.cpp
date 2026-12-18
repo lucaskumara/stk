@@ -8,6 +8,8 @@
 #include <QJsonObject>
 #include <QSaveFile>
 
+#include <algorithm>
+
 #include <obs-module.h>
 #include <plugin-support.h>
 
@@ -44,19 +46,18 @@ DockSettings load(std::vector<ChatConfig> &configs)
 	std::vector<ChatConfig> ordered;
 	for (const QJsonValue &value : root.value("chats").toArray()) {
 		const QJsonObject entry = value.toObject();
-		for (auto it = configs.begin(); it != configs.end(); ++it) {
-			if (it->id != entry.value("id").toString())
-				continue;
-			// Re-checked like anything typed in, so a hand-edited file can't load a bad channel.
-			QString problem;
-			const QString channel = Channels::normalise(it->id, entry.value("channel").toString(), problem);
-			it->channel = problem.isEmpty() ? channel : QString();
-			it->enabled = it->isConfigured() && entry.value("enabled").toBool();
-			it->locked = entry.value("locked").toBool();
-			ordered.push_back(*it);
-			configs.erase(it);
-			break;
-		}
+		const QString id = entry.value("id").toString();
+		const auto it = std::find_if(configs.begin(), configs.end(), [&](const ChatConfig &c) { return c.id == id; });
+		if (it == configs.end())
+			continue;
+		// Re-checked like anything typed in, so a hand-edited file can't load a bad channel.
+		QString problem;
+		const QString channel = Channels::normalise(it->id, entry.value("channel").toString(), problem);
+		it->channel = problem.isEmpty() ? channel : QString();
+		it->enabled = it->isConfigured() && entry.value("enabled").toBool();
+		it->locked = entry.value("locked").toBool();
+		ordered.push_back(*it);
+		configs.erase(it);
 	}
 	// Anything the file didn't mention keeps its default place at the end.
 	ordered.insert(ordered.end(), configs.begin(), configs.end());

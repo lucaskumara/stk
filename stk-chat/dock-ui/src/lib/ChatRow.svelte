@@ -194,12 +194,10 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
-    line-height: 16px;
+    font: 12px/16px var(--mono);
     color: var(--muted);
     white-space: nowrap;
   }
-  .status { font-family: var(--mono); }
 
   .slot { width: 32px; height: 32px; flex: none; display: flex; justify-content: center; align-items: center; }
   .switch-slot { width: 40px; }

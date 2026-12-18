@@ -36,6 +36,7 @@ std::string urlString(const QString &file)
 	return QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded).toStdString();
 }
 
+// Indexed by ChatDock::LiveStatus, so keep the two in the same order.
 QString liveName(int status)
 {
 	static const char *names[] = {"unknown", "checking", "live", "offline", "notFound", "failed"};

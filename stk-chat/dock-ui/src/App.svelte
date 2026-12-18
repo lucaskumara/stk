@@ -36,7 +36,10 @@
     return 'chats';
   });
   // The chats on screen: the open tab, or every chat that is on.
-  const shown = $derived(view !== 'chats' ? [] : layout === 'tabs' ? [active!] : tabs);
+  const shown = $derived.by(() => {
+    if (view !== 'chats') return [];
+    return layout === 'tabs' ? [active!] : tabs;
+  });
 
   // Tell OBS which tab is open when the page picked one for it.
   $effect(() => {
@@ -118,7 +121,7 @@
   }
 
   function tabKey(e: KeyboardEvent, i: number) {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
     const next = tabs[(i + step + tabs.length) % tabs.length];
@@ -139,6 +142,12 @@
     dragId = overId = null;
   }
 </script>
+
+{#snippet chatLabel(chat: ChatState)}
+  <Logo id={chat.id} bare />
+  <span class="label">{chat.name} <span class="channel">– {chat.channel}</span></span>
+  {#if chat.live === 'live'}<span class="dot" aria-label="live"></span>{/if}
+{/snippet}
 
 {#snippet chatBody(chat: ChatState)}
   {#if chat.ready}
@@ -203,9 +212,7 @@
               onclick={() => send({ type: 'selectTab', id: tab.id })}
               onkeydown={(e) => tabKey(e, i)}
             >
-              <Logo id={tab.id} bare />
-              <span class="label">{tab.name} <span class="channel">– {tab.channel}</span></span>
-              {#if tab.live === 'live'}<span class="dot" aria-label="live"></span>{/if}
+              {@render chatLabel(tab)}
             </button>
           {/each}
         </div>
@@ -278,9 +285,7 @@
         {#each shown as chat (chat.id)}
           <section class="sec" aria-label="{chat.name} chat">
             <div class="sec-head">
-              <Logo id={chat.id} bare />
-              <span class="label">{chat.name} <span class="channel">– {chat.channel}</span></span>
-              {#if chat.live === 'live'}<span class="dot" aria-label="live"></span>{/if}
+              {@render chatLabel(chat)}
             </div>
             {@render chatBody(chat)}
           </section>
