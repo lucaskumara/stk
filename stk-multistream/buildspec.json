@@ -39,7 +39,7 @@
     "name": "stk-multistream",
     "displayName": "STK Multistream",
     "description": "Stream to Twitch, YouTube and Kick at the same time as OBS's own stream.",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "author": "Lucas",
     "website": "https://github.com/lucaskumara/stk",
     "email": "17479250+lucaskumara@users.noreply.github.com"
