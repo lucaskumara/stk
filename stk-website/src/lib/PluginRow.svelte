@@ -29,6 +29,7 @@
         </svg>
         Download
       </a>
+      <span class="help">Windows, OBS 32 or later</span>
     {:else}
       <span class="button disabled" aria-disabled="true">Not released yet</span>
     {/if}
@@ -60,7 +61,7 @@
   p { margin: 0; color: var(--muted); }
 
   .get { flex: 0 0 200px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
-  .disabled { opacity: 0.4; cursor: not-allowed; }
+  .disabled { opacity: 0.6; cursor: not-allowed; }
 
   .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; line-height: 19px; }
   .size { color: var(--muted); }

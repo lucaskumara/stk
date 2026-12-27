@@ -38,7 +38,7 @@ The overlay is the one page that shows chat from other origins, from the streame
 
 ## Design
 
-The design is on a Claude Design canvas (https://claude.ai/artifact/CRXr2UGHSpT4KXXXdQfnRR) and follows the STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo): its colors, fonts and primary button, with no accent color. Where a web page differs from a dock: body text is 15px (docks cap at 13px) and the page is one 720px column (the overlay builder widens it to 1100px, with the preview left of the options).
+The design is on a Claude Design canvas (https://claude.ai/artifact/1fVLEAJyonA3ZxabUqjynq) and follows the STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo): its colors, fonts and primary button, with no accent color. Where a web page differs from a dock: body text is 15px (docks cap at 13px) and the page is one 720px column (the overlay builder widens it to 1100px: two equal columns with a line between them, the preview on the left with the overlay link in a fixed-size strip above it, the options on the right).
 
 - Windows only for now. Add macOS and Linux downloads when those builds exist.
 - Fonts are self-hosted from `@fontsource`, as in the docks; nothing but the chat overlay and its builder loads from other origins.

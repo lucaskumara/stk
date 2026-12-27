@@ -21,5 +21,6 @@
 {#if problem}<p role="alert">{problem}</p>{/if}
 
 <style>
-  p { position: fixed; inset: 0 0 auto; margin: 0; padding: 8px; color: #fff; background: #a11; }
+  /* The design system's red and bg, written out because this page doesn't load app.css. */
+  p { position: fixed; inset: 0 0 auto; margin: 0; padding: 8px; color: #ff4d4d; background: #141415; }
 </style>

@@ -111,6 +111,15 @@ export function resetSettings({ channels }: OverlayConfig): OverlayConfig {
   return { ...parseConfig(''), channels };
 }
 
+export function hasDefaultSettings(config: OverlayConfig): boolean {
+  return toQuery(config) === toQuery(resetSettings(config));
+}
+
+/** Undoes a reset, keeping any channels added or removed since. */
+export function restoreSettings(beforeReset: OverlayConfig, { channels }: OverlayConfig): OverlayConfig {
+  return { ...beforeReset, channels };
+}
+
 export function toQuery(config: OverlayConfig): string {
   const params = new URLSearchParams();
   for (const platform of PLATFORMS) {

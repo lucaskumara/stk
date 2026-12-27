@@ -7,10 +7,11 @@ import { createServer, type ViteDevServer } from 'vite';
 let vite: ViteDevServer;
 
 before(async () => {
+  const release = { tag: 'multistream-v1.0.0', notesUrl: 'https://example.com/notes', zip: { url: 'https://example.com/ms.zip', bytes: 2048 } };
   const releases = {
-    name: 'no-releases',
+    name: 'one-release',
     resolveId: (id: string) => (id === 'virtual:releases' ? '\0releases' : null),
-    load: (id: string) => (id === '\0releases' ? 'export const releases = []' : null),
+    load: (id: string) => (id === '\0releases' ? `export const releases = ${JSON.stringify([release])}` : null),
   };
   vite = await createServer({
     configFile: false,
@@ -65,7 +66,7 @@ test('messages hide after one of a few preset times, 30 seconds to begin with', 
 
 test('the hide time highlight, which slides between the buttons, starts on 30s', async () => {
   const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
-  assert.match(page, /<div class="choices sliding[^"]*" style="--count: 7; --selected: 5;?"/);
+  assert.match(page, /<div class="choices sliding[^"]*" style="--count: 7; --position: 5;?"/);
 });
 
 test('each platform in the channel dropdown has its icon beside its name', async () => {
@@ -83,6 +84,29 @@ test('the direction is offered as where new messages appear, the bottom to begin
   assert.match(select, /<option value="down"[^>]*>Top<\/option>/);
 });
 
-test('the link is headed Overlay link', async () => {
-  assert.match(await renderPage('/src/overlays/OverlayBuilder.svelte'), /<h2[^>]*>Overlay link<\/h2>/);
+test('the overlay link sits above the preview, and the options follow it', async () => {
+  const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
+  const places = ['aria-label="Overlay link"', '>Copy link</button>', 'title="Drag to resize"', 'Size in OBS: 400 × 600', '>Channels</h2>', '>Reset settings</button>'].map((part) => page.indexOf(part));
+  assert.ok(!places.includes(-1), `missing: ${places}`);
+  assert.deepEqual(places, places.toSorted((a, b) => a - b));
+});
+
+test('the page says what to do with the link', async () => {
+  assert.match(await renderPage('/src/overlays/OverlayBuilder.svelte'), /add the link to OBS as a Browser source/);
+});
+
+test('the size fields show their limits', async () => {
+  const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
+  assert.match(page, /Width\s*<input[^>]*>\s*<span[^>]*>200 to 1920<\/span>/);
+  assert.match(page, /Height\s*<input[^>]*>\s*<span[^>]*>100 to 1080<\/span>/);
+});
+
+test('Undo is offered only after a reset', async () => {
+  const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
+  assert.match(page, /Keeps your channels\./);
+  assert.doesNotMatch(page, />Undo</);
+});
+
+test('a download says what it needs', async () => {
+  assert.match(await renderPage('/src/App.svelte'), /Download\s*<\/a>\s*<span[^>]*>Windows, OBS 32 or later<\/span>/);
 });

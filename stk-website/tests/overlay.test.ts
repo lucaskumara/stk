@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FADE_PRESETS, draggedSize, normaliseChannel, parseConfig, resetSettings, toQuery, type OverlayConfig } from '../src/lib/overlay/config.ts';
+import { FADE_PRESETS, draggedSize, hasDefaultSettings, normaliseChannel, parseConfig, resetSettings, restoreSettings, toQuery, type OverlayConfig } from '../src/lib/overlay/config.ts';
 import { applyEvent, visibleMessages, MAX_MESSAGES, type ChatMessage } from '../src/lib/overlay/messages.ts';
 import { isReconnect, parseTwitch } from '../src/lib/overlay/twitch.ts';
 import { findChannel } from '../src/lib/overlay/lookup.ts';
@@ -38,6 +38,18 @@ test('resetting puts every setting back to its default but keeps the channels', 
   const channels = 'twitch=abc,def&youtube=@some.one&kick=ghi';
   const changed = parseConfig(`${channels}&w=500&h=300&size=30&font=georgia&dir=down&bg=%23102030&fade=0&bots=hide&icons=off&badges=on&time=on`);
   assert.deepEqual(resetSettings(changed), parseConfig(channels));
+});
+
+test('undoing a reset brings the settings back but keeps channels changed since', () => {
+  const settings = 'w=500&h=300&size=30&bg=%23102030&bots=hide';
+  const beforeReset = parseConfig(`twitch=abc&${settings}`);
+  const afterReset = { ...resetSettings(beforeReset), channels: { twitch: [], youtube: [], kick: ['ghi'] } };
+  assert.deepEqual(restoreSettings(beforeReset, afterReset), parseConfig(`kick=ghi&${settings}`));
+});
+
+test('settings count as default whatever the channels are', () => {
+  assert.equal(hasDefaultSettings(parseConfig('twitch=abc')), true);
+  assert.equal(hasDefaultSettings(parseConfig('twitch=abc&time=on')), false);
 });
 
 test('preset hide times survive the link, and so do times from older links', () => {

@@ -51,8 +51,8 @@
       <option value={option}><PlatformIcon platform={option} size={18} /><span>{PLATFORM_NAMES[option]}</span></option>
     {/each}
   </select>
-  <input bind:value={input} placeholder="Channel name or link" aria-label="Channel" spellcheck="false" />
-  <button type="submit" disabled={isChecking || !input.trim()}>{isChecking ? 'Checking' : 'Add'}</button>
+  <input bind:value={input} placeholder="Channel name or link" aria-label="Channel" aria-invalid={problem ? true : undefined} spellcheck="false" />
+  <button type="submit" class="secondary" disabled={isChecking || !input.trim()}>{isChecking ? 'Checking' : 'Add'}</button>
 </form>
 {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -78,14 +78,14 @@
     form select > button { height: auto; padding: 0; background: none; color: inherit; font: inherit; }
     selectedcontent, option { display: flex; align-items: center; gap: 8px; }
     select::picker-icon { display: none; }
-    select::picker(select) { margin-top: 4px; padding: 4px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; color: var(--text); }
+    select::picker(select) { margin-top: 4px; padding: 4px; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text); }
     option { padding: 8px; border-radius: 2px; cursor: pointer; }
     option:is(:hover, :focus-visible) { background: var(--line); outline: none; }
     option::checkmark { display: none; }
   }
-  .problem { margin: 8px 0 0; color: #ff6b6b; }
+  .problem { margin: 8px 0 0; color: var(--red); }
   ul { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
   ul li { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: 4px; }
-  ul li span { flex: 1; overflow-wrap: anywhere; }
+  ul li span { flex: 1; overflow-wrap: anywhere; font: 400 13px/19px var(--mono); }
   ul li button { height: 30px; background: transparent; color: var(--muted); }
 </style>

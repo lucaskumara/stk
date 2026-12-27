@@ -5,8 +5,12 @@
   --bg: #141415;
   --raised: #1c1c1e;
   --line: #262628;
+  --line-strong: #69696e;
+  --selected: #3a3a3d;
   --text: #ebe8e3;
   --muted: #9a968f;
+  --track-on: #a8a49d;
+  --red: #ff4d4d;
   --font: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   color-scheme: dark;
@@ -30,6 +34,8 @@ body {
 a { color: var(--muted); }
 a:hover { color: var(--text); }
 a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.help { font-size: 13px; line-height: 19px; font-weight: 400; color: var(--muted); }
 
 /* The design system's primary button, for links. */
 .button {
