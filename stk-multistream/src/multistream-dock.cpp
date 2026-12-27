@@ -5,7 +5,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
-#include <QSet>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -19,8 +18,8 @@
 namespace {
 
 constexpr int MAIN_SERVICE_POLL_MS = 2000;
+constexpr int STATS_POLL_MS = 2000;
 constexpr int BROWSER_INIT_POLL_MS = 50;
-const QString STOP_FIRST = QStringLiteral("Stop streaming to change this.");
 constexpr const char *TITLE_PREFIX = "stk:";
 // The longest real command is a save with a key and URL at their limits, well under this.
 constexpr int MAX_COMMAND_LENGTH = 8 * 1024;
@@ -53,53 +52,71 @@ QString pastedValue(const QJsonValue &value)
 	return value.toString().trimmed();
 }
 
+// The saved destinations, in the user's order.
+std::vector<DestinationConfig> loadDestinations()
+{
+	std::vector<DestinationConfig> configs;
+	for (const Platform &platform : PLATFORMS)
+		configs.push_back(makeDestination(platform));
+
+	// Re-saving upgrades a key an older version stored unprotected.
+	if (SettingsStore::load(configs))
+		SettingsStore::save(configs);
+	return configs;
+}
+
+QLabel *makeBrowserMissingNotice(QWidget *parent)
+{
+	auto *notice = new QLabel(QStringLiteral("STK Multistream needs OBS's browser support (obs-browser), "
+						 "which isn't available in this copy of OBS."),
+				  parent);
+	notice->setWordWrap(true);
+	notice->setMargin(12);
+	return notice;
+}
+
 } // namespace
 
 MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(this)
 {
-	std::vector<DestinationConfig> configs;
-	for (const Platform &platform : PLATFORMS) {
-		DestinationConfig config;
-		config.id = QString::fromUtf8(platform.id);
-		config.name = QString::fromUtf8(platform.name);
-		config.keyLink = QString::fromUtf8(platform.keyLink);
-		if (platform.defaultServer)
-			config.defaultServer = QString::fromUtf8(platform.defaultServer);
-		configs.push_back(config);
-	}
-	const bool needsResave = SettingsStore::load(configs);
-	// Re-saving upgrades a key an older version stored unprotected.
-	if (needsResave)
-		SettingsStore::save(configs);
-
-	for (const DestinationConfig &config : configs)
+	for (const DestinationConfig &config : loadDestinations())
 		rows_.push_back(Row{config});
 
 	auto *layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
-	if (!createPage()) {
-		auto *notice = new QLabel(QStringLiteral("STK Multistream needs OBS's browser support (obs-browser), "
-							 "which isn't available in this copy of OBS."),
-					  this);
-		notice->setWordWrap(true);
-		notice->setMargin(12);
-		layout->addWidget(notice);
-	}
+	if (!createPage())
+		layout->addWidget(makeBrowserMissingNotice(this));
 
 	connect(&streams_, &ExtraStreams::stateChanged, this, &MultistreamDock::onExtraState);
 
 	streamingActive_ = obs_frontend_streaming_active();
+	mainStreamUp_ = streamingActive_;
 	refreshMainService();
+	startTimers();
 
-	auto *pollTimer = new QTimer(this);
+	obs_frontend_add_event_callback(frontendCallback, this);
+}
+
+void MultistreamDock::startTimers()
+{
+	auto *mainServiceTimer = new QTimer(this);
 	// A hidden dock has nobody to show the result to, so it skips the check and showEvent catches up.
-	connect(pollTimer,&QTimer::timeout, this, [this] {
+	connect(mainServiceTimer, &QTimer::timeout, this, [this] {
 		if (isVisible())
 			refreshMainService();
 	});
-	pollTimer->start(MAIN_SERVICE_POLL_MS);
+	mainServiceTimer->start(MAIN_SERVICE_POLL_MS);
 
-	obs_frontend_add_event_callback(frontendCallback, this);
+	auto *statsTimer = new QTimer(this);
+	connect(statsTimer, &QTimer::timeout, this, [this] {
+		if (!streamingActive_ || !isVisible())
+			return;
+		for (Row &row : rows_)
+			if (row.state == ExtraStreams::State::Live)
+				row.stats = streams_.stats(row.config.id);
+		pushState();
+	});
+	statsTimer->start(STATS_POLL_MS);
 }
 
 MultistreamDock::~MultistreamDock()
@@ -184,6 +201,9 @@ void MultistreamDock::pushState()
 			{"needsServer", !row.config.hasDefaultServer()},
 			{"state", stateName(streamingActive_ ? row.state : ExtraStreams::State::Idle)},
 			{"message", row.message},
+			{"kbps", row.stats.kbps},
+			{"dropped", row.stats.dropped},
+			{"total", row.stats.total},
 		});
 	}
 
@@ -236,7 +256,7 @@ QString MultistreamDock::handleCommand(const QJsonObject &command)
 		return QString();
 	}
 	if (type == "setOrder")
-		return streamingActive_ ? STOP_FIRST : setOrder(command.value("order").toArray());
+		return setOrder(command.value("order").toArray());
 
 	Row *row = findRow(command.value("id").toString());
 	if (!row)
@@ -248,10 +268,9 @@ QString MultistreamDock::handleCommand(const QJsonObject &command)
 		return QString();
 	}
 
-	if (streamingActive_)
-		return STOP_FIRST;
-	if (row->isMain)
-		return QStringLiteral("This platform is set up in OBS Settings > Stream.");
+	const QString refusal = rowRefusal(type, row->isMain, row->config);
+	if (!refusal.isEmpty())
+		return refusal;
 
 	if (type == "setLocked") {
 		row->config.locked = command.value("locked").toBool();
@@ -259,38 +278,39 @@ QString MultistreamDock::handleCommand(const QJsonObject &command)
 		return QString();
 	}
 
-	if (row->config.locked)
-		return QStringLiteral("Unlock %1 first.").arg(row->config.name);
-
 	if (type == "setEnabled") {
 		if (!row->config.isConfigured())
 			return QStringLiteral("Add a stream key first.");
 		row->config.enabled = command.value("enabled").toBool();
 		saveSettings();
+		applyToStream(*row);
 		return QString();
 	}
-	if (type == "save")
-		return saveDestination(*row, command);
+	if (type == "save") {
+		const QString problem = saveDestination(*row, command);
+		if (problem.isEmpty())
+			applyToStream(*row);
+		return problem;
+	}
 
 	return QStringLiteral("Unknown command.");
 }
 
 QString MultistreamDock::setOrder(const QJsonArray &order)
 {
-	// Must name every platform exactly once.
-	QSet<QString> seen;
-	std::vector<Row> reordered;
-	for (const QJsonValue &value : order) {
-		const QString id = value.toString();
-		Row *row = findRow(id);
-		if (!row || seen.contains(id))
-			return QStringLiteral("Unknown platform.");
-		seen.insert(id);
-		reordered.push_back(*row);
-	}
-	if (reordered.size() != rows_.size())
+	QStringList ids;
+	for (const QJsonValue &value : order)
+		ids.append(value.toString());
+
+	QStringList knownIds;
+	for (const Row &row : rows_)
+		knownIds.append(row.config.id);
+	if (!isCompleteOrder(ids, knownIds))
 		return QStringLiteral("Unknown platform.");
 
+	std::vector<Row> reordered;
+	for (const QString &id : ids)
+		reordered.push_back(*findRow(id));
 	rows_ = std::move(reordered);
 	saveSettings();
 	return QString();
@@ -314,9 +334,10 @@ QString MultistreamDock::saveDestination(Row &row, const QJsonObject &command)
 	if (!problem.isEmpty())
 		return problem;
 
-	// A newly set-up destination starts out switched on.
+	// A newly set-up destination starts out switched on, except mid-stream: saving a key shouldn't
+	// put the user live somewhere without them flipping the switch.
 	if (!row.config.isConfigured())
-		candidate.enabled = true;
+		candidate.enabled = !streamingActive_;
 	row.config = candidate;
 	saveSettings();
 	return QString();
@@ -372,7 +393,7 @@ void MultistreamDock::startExtras()
 {
 	std::vector<DestinationConfig> targets;
 	for (Row &row : rows_) {
-		if (row.isMain || !row.config.enabled || !row.config.isConfigured())
+		if (row.isMain || !shouldStream(row.config))
 			continue;
 		row.state = ExtraStreams::State::Connecting;
 		targets.push_back(row.config);
@@ -380,6 +401,23 @@ void MultistreamDock::startExtras()
 
 	if (!targets.empty())
 		streams_.start(targets);
+}
+
+// Brings a row's output in line with its settings while the main stream is up, restarting a running
+// one so it picks up a new key.
+void MultistreamDock::applyToStream(Row &row)
+{
+	if (!mainStreamUp_)
+		return;
+
+	streams_.remove(row.config.id);
+	row.state = ExtraStreams::State::Idle;
+	row.message.clear();
+	row.stats = {};
+	if (shouldStream(row.config)) {
+		row.state = ExtraStreams::State::Connecting;
+		streams_.start({row.config});
+	}
 }
 
 void MultistreamDock::onFrontendEvent(int event)
@@ -393,15 +431,18 @@ void MultistreamDock::onFrontendEvent(int event)
 		pushState();
 		break;
 	case OBS_FRONTEND_EVENT_STREAMING_STARTED:
+		mainStreamUp_ = true;
 		setMainState(ExtraStreams::State::Live);
 		startExtras();
 		pushState();
 		break;
 	case OBS_FRONTEND_EVENT_STREAMING_STOPPING:
+		mainStreamUp_ = false;
 		streams_.stop();
 		break;
 	case OBS_FRONTEND_EVENT_STREAMING_STOPPED:
 		streams_.release();
+		mainStreamUp_ = false;
 		streamingActive_ = false;
 		for (Row &row : rows_) {
 			row.state = ExtraStreams::State::Idle;
@@ -430,6 +471,8 @@ void MultistreamDock::onExtraState(const QString &id, ExtraStreams::State state,
 	if (!row)
 		return;
 	row->state = state;
+	if (state != ExtraStreams::State::Live)
+		row->stats = {};
 	// Error text from a remote server could echo back what we sent it.
 	row->message = Validation::redact(Validation::redact(message, row->config.streamKey), row->config.serverUrl);
 	pushState();

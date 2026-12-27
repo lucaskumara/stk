@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { send } from './bridge';
+  import { healthStatus } from './health';
   import Logo from './Logo.svelte';
   import type { PlatformState } from './types';
   import { checkServerUrl, checkStreamKey } from './validation';
@@ -29,10 +30,10 @@
   // the user can see something is saved; it is never sent, because untouched fields are left out of save.
   const MASK = 'xxxxxxxxxxxxxxxxxxxx';
 
-  const nameDisabled = $derived(isMain || streaming || platform.locked);
-  const switchDisabled = $derived(streaming || platform.locked || !platform.configured);
+  const nameDisabled = $derived(isMain || platform.locked);
+  const switchDisabled = $derived(platform.locked || !platform.configured);
 
-  // Being live is shown once, in the dock header; a live row keeps its offline text.
+  // Being live is shown once, in the dock header; a live row shows its health instead.
   const status = $derived.by(() => {
     const idle = isMain ? { text: 'Configure in OBS settings', alert: false, title: '' } : null;
     if (!streaming || (!isMain && (!platform.enabled || !platform.configured))) return idle;
@@ -40,6 +41,7 @@
       case 'connecting': return { text: 'Connecting…', alert: false, title: '' };
       case 'reconnecting': return { text: 'Reconnecting…', alert: false, title: '' };
       case 'error': return { text: 'Failed', alert: true, title: platform.message };
+      case 'live': return (isMain ? null : healthStatus(platform)) ?? idle;
       default: return idle;
     }
   });
@@ -103,7 +105,6 @@
   <button
     type="button"
     class="grip"
-    disabled={streaming}
     onkeydown={moveKey}
     aria-label="Reorder {platform.name}, position {position + 1} of {count}. Use the arrow keys."
     title="Drag to reorder"
@@ -148,7 +149,6 @@
         type="button"
         class="lock"
         class:locked={platform.locked}
-        disabled={streaming}
         aria-label="{platform.locked ? 'Unlock' : 'Lock'} {platform.name}"
         aria-pressed={platform.locked}
         onclick={() => {
@@ -220,8 +220,7 @@
     color: var(--faint);
     cursor: grab;
   }
-  .grip:hover:not(:disabled) { color: var(--text); background: var(--raised); }
-  .grip:disabled { cursor: default; opacity: 0.4; }
+  .grip:hover { color: var(--text); background: var(--raised); }
 
   .pname {
     flex-grow: 1;
@@ -289,9 +288,8 @@
     color: var(--muted);
     cursor: pointer;
   }
-  .lock:hover:not(:disabled) { background: var(--raised); color: var(--text); }
+  .lock:hover { background: var(--raised); color: var(--text); }
   .lock.locked { color: var(--text); }
-  .lock:disabled { cursor: default; opacity: 0.4; }
 
   .form { display: flex; flex-direction: column; gap: 12px; padding: 6px 8px 8px 0; }
   .field { display: flex; flex-direction: column; gap: 6px; }

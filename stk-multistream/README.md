@@ -3,8 +3,8 @@
 An OBS Studio plugin that adds an **STK Multistream** dock for streaming to Twitch, YouTube and Kick at once. It works fully offline: the dock is a page bundled with the plugin, never loaded from the web.
 
 1. Set your main destination in OBS **Settings > Stream** as usual. If it's Twitch, YouTube or Kick, that row says "Configure in OBS settings"; any other service shows above the list.
-2. In the dock, click another platform's name to open it, paste its stream key (and, for Kick, its stream URL), and Save. Use the switch to turn it on or off, the lock to stop accidental changes, and drag the handle to reorder.
-3. Press OBS's normal **Start Streaming**. The extra destinations start and stop with it.
+2. In the dock, click another platform's name to open it, paste its stream key (and, for Kick, its stream URL), and Save. Use the switch to turn it on or off, the lock to stop accidental changes, and drag the handle to reorder. All of this also works while you are live: switching a destination on or off starts or stops just that one.
+3. Press OBS's normal **Start Streaming**. The destinations that are switched on start and stop with it.
 
 Extra destinations reuse the main stream's encoder, so there is no added CPU or GPU load, only extra upload bandwidth.
 

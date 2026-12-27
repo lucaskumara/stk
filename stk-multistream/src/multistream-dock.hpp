@@ -37,6 +37,7 @@ private:
 		bool isMain = false;
 		ExtraStreams::State state = ExtraStreams::State::Idle;
 		QString message;
+		StreamStats stats;
 	};
 
 	void showEvent(QShowEvent *event) override;
@@ -56,7 +57,9 @@ private:
 	void refreshMainService();
 	void onFrontendEvent(int event);
 	void onExtraState(const QString &id, ExtraStreams::State state, const QString &message);
+	void startTimers();
 	void startExtras();
+	void applyToStream(Row &row);
 	void setMainState(ExtraStreams::State state);
 
 	std::vector<Row> rows_;
@@ -67,4 +70,6 @@ private:
 	ExtraStreams streams_;
 	MainService main_;
 	bool streamingActive_ = false;
+	// Narrower than streamingActive_: only now are there encoders for extra outputs to share.
+	bool mainStreamUp_ = false;
 };

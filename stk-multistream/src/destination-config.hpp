@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 struct Platform {
@@ -98,3 +100,39 @@ struct DestinationConfig {
 		       Validation::checkServerUrl(effectiveServer()).isEmpty();
 	}
 };
+
+// Whether an extra output should be running for this destination while OBS streams.
+inline bool shouldStream(const DestinationConfig &config)
+{
+	return config.enabled && config.isConfigured();
+}
+
+// Why a command that changes a row is refused, or empty when it's allowed. Being live is no reason:
+// the lock is the only thing the user has to undo.
+inline QString rowRefusal(const QString &type, bool isMain, const DestinationConfig &config)
+{
+	if (isMain)
+		return QStringLiteral("This platform is set up in OBS Settings > Stream.");
+	if (config.locked && type != "setLocked")
+		return QStringLiteral("Unlock %1 first.").arg(config.name);
+	return QString();
+}
+
+// True when `order` names every id in `known` exactly once, and nothing else.
+inline bool isCompleteOrder(const QStringList &order, const QStringList &known)
+{
+	return order.size() == known.size() &&
+	       QSet<QString>(order.begin(), order.end()) == QSet<QString>(known.begin(), known.end());
+}
+
+// A config for `platform` with nothing saved yet.
+inline DestinationConfig makeDestination(const Platform &platform)
+{
+	DestinationConfig config;
+	config.id = QString::fromUtf8(platform.id);
+	config.name = QString::fromUtf8(platform.name);
+	config.keyLink = QString::fromUtf8(platform.keyLink);
+	if (platform.defaultServer)
+		config.defaultServer = QString::fromUtf8(platform.defaultServer);
+	return config;
+}

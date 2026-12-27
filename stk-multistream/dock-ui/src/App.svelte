@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { connect, send } from './lib/bridge';
+  import { reorder } from './lib/order';
   import PlatformRow from './lib/PlatformRow.svelte';
   import type { DockState, PlatformId } from './lib/types';
 
@@ -13,7 +14,7 @@
     connect((next) => {
       dock = next;
       const open = next.platforms.find((p) => p.id === openId);
-      if (next.streaming || !open || open.locked || open.id === next.main.platformId) openId = null;
+      if (!open || open.locked || open.id === next.main.platformId) openId = null;
     }),
   );
 
@@ -21,8 +22,7 @@
 
   function move(id: PlatformId, toIndex: number) {
     if (!dock) return;
-    const order = dock.platforms.map((p) => p.id).filter((o) => o !== id);
-    order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, id);
+    const order = reorder(dock.platforms.map((p) => p.id), id, toIndex);
     // Reorder right away; OBS's next state push confirms it.
     dock.platforms = order.map((o) => dock!.platforms.find((p) => p.id === o)!);
     void send({ type: 'setOrder', order });
@@ -68,7 +68,7 @@
           class:dragging={dragId === platform.id}
           class:drop-target={overId === platform.id && dragId && dragId !== platform.id}
           role="listitem"
-          draggable={dock.streaming || open ? 'false' : 'true'}
+          draggable={open ? 'false' : 'true'}
           ondragstart={(e) => {
             e.dataTransfer!.effectAllowed = 'move';
             dragId = platform.id;

@@ -19,6 +19,10 @@ export interface PlatformState {
   state: StreamState;
   /** Error detail from the stream, already redacted by C++. */
   message: string;
+  /** Live numbers for an extra output; zero unless it is live. The main row has none. */
+  kbps: number;
+  dropped: number;
+  total: number;
 }
 
 export interface DockState {

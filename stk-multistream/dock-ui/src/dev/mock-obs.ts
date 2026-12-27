@@ -24,6 +24,9 @@ class MockObs {
     locked: false,
     state: 'idle',
     message: '',
+    kbps: 0,
+    dropped: 0,
+    total: 0,
   }));
   private streaming = false;
   private timers: ReturnType<typeof setTimeout>[] = [];
@@ -82,7 +85,6 @@ class MockObs {
 
   private handle(command: any): string | undefined {
     if (command.type === 'ready') return;
-    if (this.streaming && command.type !== 'openKeyPage') return "Can't change this while streaming.";
     if (command.type === 'setOrder') {
       this.platforms = command.order.map((id: PlatformId) => this.find(id));
       return;
@@ -93,6 +95,7 @@ class MockObs {
         if (!p.configured) return 'Add a stream key first.';
         if (p.locked) return 'Unlock it first.';
         p.enabled = command.enabled;
+        this.applyToStream(p);
         return;
       case 'setLocked':
         p.locked = command.locked;
@@ -103,9 +106,10 @@ class MockObs {
         const next = { server: command.serverUrl ?? old.server, key: command.streamKey ?? old.key };
         const problem = checkStreamKey(next.key) || (p.needsServer ? checkServerUrl(next.server) : '');
         if (problem) return problem;
-        if (!p.configured) p.enabled = true;
+        if (!p.configured) p.enabled = !this.streaming;
         this.saved.set(p.id, next);
         p.configured = true;
+        this.applyToStream(p);
         return;
       }
       case 'openKeyPage':
@@ -121,7 +125,17 @@ class MockObs {
   private setState(p: PlatformState, state: StreamState, message = '') {
     p.state = state;
     p.message = message;
+    // Fixed sample numbers so the live row's stats show in dev.
+    Object.assign(p, state === 'live' ? { kbps: 6000, dropped: 12, total: 3000 } : { kbps: 0, dropped: 0, total: 0 });
     this.push();
+  }
+
+  private applyToStream(p: PlatformState) {
+    if (!this.streaming) return;
+    Object.assign(p, { state: 'idle', message: '', kbps: 0, dropped: 0, total: 0 });
+    if (!p.enabled || !p.configured) return;
+    p.state = 'connecting';
+    this.later(900, () => this.setState(p, this.failing.has(p.id) ? 'error' : 'live'));
   }
 
   private later(ms: number, fn: () => void) {
@@ -147,7 +161,7 @@ class MockObs {
     this.timers.forEach(clearTimeout);
     this.timers = [];
     this.streaming = false;
-    this.platforms.forEach((p) => Object.assign(p, { state: 'idle', message: '' }));
+    this.platforms.forEach((p) => Object.assign(p, { state: 'idle', message: '', kbps: 0, dropped: 0, total: 0 }));
     this.push();
   }
 
