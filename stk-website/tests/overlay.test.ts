@@ -107,22 +107,39 @@ test('sample chat stays in range at both ends of the random source', () => {
   assert.deepEqual(gaps, [[5000, 10000], [2000, 5000], [200, 2000]]);
 });
 
-test('badges: Twitch roles by name, Kick images, subscriber art by months, labels otherwise', () => {
+test('Twitch badges are its known roles', () => {
   const twitch = parseTwitch('@badges=moderator/1,constructor/1,bits/100 :a!a@a PRIVMSG #c :hi') as { message: ChatMessage };
   assert.deepEqual(twitch.message.badges.map((badge) => badge.label), ['moderator']);
+});
 
-  const identity = {
-    badges: [{ type: 'moderator', text: 'Moderator' }, { type: 'subscriber', text: 'Subscriber', count: 4 }],
-    badges_v2: [{ name: 'level', image_url: 'https://example.com/level.png' }],
-  };
+function kickBadges(identity: object, months = [1, 3, 6]) {
   const data = { id: 'k', content: 'hi', sender: { slug: 'a', username: 'A', identity } };
-  const art = [1, 3, 6].map((months) => ({ months, badge_image: { src: `sub${months}` } }));
-  const kick = parseKick(JSON.stringify({ event: 'App\\Events\\ChatMessageEvent', data }), art) as { message: ChatMessage };
-  assert.deepEqual(kick.message.badges, [
-    { label: 'Moderator' },
-    { label: 'Subscriber', url: 'sub3' },
-    { label: 'level', url: 'https://example.com/level.png' },
-  ]);
+  const art = months.map((count) => ({ months: count, badge_image: { src: `sub${count}` } }));
+  const event = parseKick(JSON.stringify({ event: 'App\\Events\\ChatMessageEvent', data }), art) as { message: ChatMessage };
+  return event.message.badges;
+}
+
+test('Kick badges come in the order Kick shows them, without the ones switched off, four at most', () => {
+  const v2 = (name: string, sort_order: number, selected?: boolean) => ({ name, sort_order, selected, image_url: `${name}.png` });
+  const role = (type: string, sort_order: number, active?: boolean) => ({ type, text: type, sort_order, active });
+  const labels = (badges: object[], badges_v2: object[]) => kickBadges({ badges, badges_v2 }).map((badge) => badge.label);
+
+  assert.deepEqual(labels([role('subscriber', 9), role('sub_gifter', 8)], [v2('goat', 4, true), v2('level', 1, true)]), ['level', 'goat', 'sub_gifter', 'subscriber']);
+  assert.deepEqual(labels([role('vip', 11, false), role('moderator', 12)], [v2('ghost', 4, false)]), ['moderator']);
+  assert.deepEqual(labels([role('moderator', 12), role('verified', 14)], [v2('a', 1), v2('b', 2), v2('c', 3)]), ['a', 'b', 'c', 'moderator']);
+  // One without a place goes last.
+  assert.deepEqual(labels([{ type: 'vip', text: 'vip' }, role('moderator', 12)], []), ['moderator', 'vip']);
+});
+
+test('Kick roles are drawn, subscribers with the channel art they have earned', () => {
+  const roles = ['broadcaster', 'moderator', 'vip', 'og', 'founder', 'sub_gifter', 'staff', 'sidekick', 'verified', 'bot'];
+  for (const type of roles) assert.match(kickBadges({ badges: [{ type, text: type }] })[0].url ?? '', /^data:image\/svg\+xml,/, type);
+  assert.deepEqual(kickBadges({ badges: [{ type: 'constructor', text: 'New role' }] }), [{ label: 'New role' }]);
+
+  const subscriber = (count: number) => ({ badges: [{ type: 'subscriber', text: 'Subscriber', count }] });
+  assert.equal(kickBadges(subscriber(4))[0].url, 'sub3');
+  // A channel without its own art gets Kick's standard badge.
+  assert.match(kickBadges(subscriber(4), [])[0].url ?? '', /^data:image/);
 });
 
 test('a JSON array is split into objects however its chunks fall', () => {

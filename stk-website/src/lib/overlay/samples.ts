@@ -1,3 +1,4 @@
+import { kickRoleBadge } from './kick-badges.ts';
 import { twitchBadge } from './twitch.ts';
 import type { Badge, ParsedMessage, Platform } from './messages.ts';
 
@@ -8,7 +9,7 @@ const SUB = twitchBadge('subscriber');
 // Made-up chatters for the builder's preview.
 const CHATTERS: [name: string, platform: Platform, color: string, badges?: Badge[]][] = [
   ['PixelFox', 'twitch', '#ff7f50', [MOD, SUB]],
-  ['mossy', 'kick', '#53fc18', [{ label: 'Moderator' }]],
+  ['mossy', 'kick', '#53fc18', [kickRoleBadge('moderator', 'Moderator')]],
   ['NightOwl_92', 'twitch', '#4da6ff', [VIP]],
   ['tofu', 'kick', '#ffd166'],
   ['RubberDuck', 'twitch', '#e879f9'],

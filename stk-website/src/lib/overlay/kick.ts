@@ -1,3 +1,4 @@
+import { kickRoleBadge } from './kick-badges.ts';
 import { safeColor, type Badge, type ChatEvent, type Part } from './messages.ts';
 
 // Kick publishes chat over Pusher. Neither this nor the channel lookup is a documented API,
@@ -32,21 +33,29 @@ export interface SubscriberBadge {
   badge_image: { src: string };
 }
 
+const MAX_BADGES = 4;
+
+function toBadge(badge: any, subscriberBadges: SubscriberBadge[]): Badge {
+  if (badge.image_url) return { label: String(badge.name), url: String(badge.image_url) };
+  const drawn = kickRoleBadge(String(badge.type), String(badge.text));
+  if (badge.type !== 'subscriber') return drawn;
+  const earned = subscriberBadges.filter((art) => art.months <= (badge.count || 1));
+  const best = earned.sort((a, b) => b.months - a.months)[0];
+  return best ? { ...drawn, url: best.badge_image.src } : drawn;
+}
+
 /**
- * `badges_v2` entries bring their own image. The older `badges` list holds the roles, without one,
- * except for subscribers, whose image comes from the channel.
+ * Picks and orders badges as Kick's own chat does. The roles are in `badges`, without an image; `badges_v2`
+ * holds the rest, each with its own.
  */
 function toBadges(identity: any, subscriberBadges: SubscriberBadge[]): Badge[] {
-  const roles: Badge[] = (identity?.badges ?? []).map((badge: any) => {
-    if (badge.type !== 'subscriber') return { label: String(badge.text) };
-    const earned = subscriberBadges.filter((art) => art.months <= (badge.count ?? 1));
-    const best = earned.sort((a, b) => b.months - a.months)[0];
-    return { label: String(badge.text), url: best?.badge_image.src };
-  });
-  const images: Badge[] = (identity?.badges_v2 ?? [])
-    .filter((badge: any) => badge.image_url)
-    .map((badge: any) => ({ label: String(badge.name), url: String(badge.image_url) }));
-  return [...roles, ...images];
+  const roles = (identity?.badges ?? []).filter((badge: any) => badge.active !== false);
+  const others = (identity?.badges_v2 ?? []).filter((badge: any) => badge.selected !== false && badge.image_url);
+  const place = (badge: any): number => badge.sort_order ?? Number.MAX_SAFE_INTEGER;
+  return [...roles, ...others]
+    .sort((a, b) => place(a) - place(b))
+    .slice(0, MAX_BADGES)
+    .map((badge) => toBadge(badge, subscriberBadges));
 }
 
 function toEvent(name: string, data: any, subscriberBadges: SubscriberBadge[]): ChatEvent | null {

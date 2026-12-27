@@ -13,7 +13,7 @@
     work, as described below. If you open an issue on GitHub, we can see what you post there, as anyone can.
   </p>
 
-  <h2>Chat overlay</h2>
+  <h2>Chat Overlay</h2>
   <ul>
     <li>
       <strong>Channel names and settings.</strong> The channels you add and how you style the overlay are part of the

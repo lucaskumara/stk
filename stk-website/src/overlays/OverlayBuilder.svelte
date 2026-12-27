@@ -86,7 +86,7 @@
 <SiteHeader home="../" />
 
 <main class="column">
-  <h1>Chat overlay</h1>
+  <h1>Chat Overlay</h1>
   <p class="intro">Show your Twitch, YouTube and Kick chat on stream. Set it up, then add the link to OBS.</p>
 
   <div class="builder">

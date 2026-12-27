@@ -24,7 +24,7 @@
     <h2>Tools</h2>
     <article>
       <div class="about">
-        <h3>Chat overlay</h3>
+        <h3>Chat Overlay</h3>
         <p>Show your Twitch, YouTube and Kick chat on stream. Set it up here and add one link to OBS.</p>
       </div>
       <a class="button open" href="./overlays/">Get started</a>
