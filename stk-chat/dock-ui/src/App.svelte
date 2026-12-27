@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { connect, send } from './lib/bridge';
+  import { reorder } from './lib/order';
   import ChatRow from './lib/ChatRow.svelte';
   import Logo from './lib/Logo.svelte';
+  import { chooseView, pickActive } from './lib/view';
   import type { ChatState, DockState, Layout, PlatformId, Slot } from './lib/types';
 
   const LAYOUTS: { id: Layout; label: string }[] = [
@@ -25,16 +27,12 @@
   const tabs = $derived(dock?.chats.filter((c) => c.enabled) ?? []);
   const anyConfigured = $derived(!!dock?.chats.some((c) => c.configured));
   // The saved tab, or the first one when that chat has been switched off.
-  const active = $derived<ChatState | null>(tabs.find((c) => c.id === dock?.active) ?? tabs[0] ?? null);
+  const active = $derived(pickActive(tabs, dock?.active));
   const layout = $derived<Layout>(dock?.layout ?? 'tabs');
 
-  const view = $derived.by(() => {
-    if (!dock) return 'loading';
-    if (settingsOpen) return 'settings';
-    if (!anyConfigured) return 'firstRun';
-    if (!active) return 'allOff';
-    return 'chats';
-  });
+  const view = $derived(
+    chooseView({ loaded: !!dock, settingsOpen, anyConfigured, hasActive: !!active }),
+  );
   // The chats on screen: the open tab, or every chat that is on.
   const shown = $derived.by(() => {
     if (view !== 'chats') return [];
@@ -131,8 +129,7 @@
 
   function move(id: PlatformId, toIndex: number) {
     if (!dock) return;
-    const order = dock.chats.map((c) => c.id).filter((o) => o !== id);
-    order.splice(Math.max(0, Math.min(toIndex, order.length)), 0, id);
+    const order = reorder(dock.chats.map((c) => c.id), id, toIndex);
     // Reorder right away; OBS's next state push confirms it.
     dock.chats = order.map((o) => dock!.chats.find((c) => c.id === o)!);
     void send({ type: 'setOrder', order });
