@@ -20,7 +20,7 @@ export interface OverlayConfig {
   font: keyof typeof FONTS;
   /** Which way messages travel: 'up' puts the newest at the bottom. */
   direction: 'up' | 'down';
-  /** '#rrggbb', or '' for see-through. */
+  /** '#rrggbb', or '' for transparent. */
   background: string;
   /** Seconds a message stays on screen; 0 keeps it. */
   fadeSeconds: number;
@@ -32,7 +32,9 @@ export interface OverlayConfig {
 export const WIDTH = { min: 200, max: 1920, fallback: 400 };
 export const HEIGHT = { min: 100, max: 1080, fallback: 600 };
 export const FONT_SIZE = { min: 14, max: 36, step: 2, fallback: 22 };
-export const FADE_SECONDS = { min: 0, max: 120, step: 5, fallback: 30 };
+/** Wider than the presets, so links made before them keep their times. */
+const FADE_SECONDS = { min: 0, max: 120, fallback: 30 };
+export const FADE_PRESETS = [0, 2, 5, 10, 15, 30, 60];
 
 // The same rules as stk-chat's Channels::normalise.
 const CHANNEL: Record<Exclude<Platform, 'youtube'>, { host: RegExp; name: RegExp }> = {

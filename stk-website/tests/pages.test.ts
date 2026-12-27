@@ -14,6 +14,8 @@ before(async () => {
   };
   vite = await createServer({
     configFile: false,
+    // Its own cache: test files run at once, and Vite servers sharing one break each other.
+    cacheDir: 'node_modules/.vite-pages-test',
     plugins: [svelte(), releases],
     server: { middlewareMode: true, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
@@ -44,4 +46,43 @@ test('the speed slider sits under the Sample/Live switch, between its Slow and F
 
 test('the preview has a corner to drag', async () => {
   assert.match(await renderPage('/src/overlays/OverlayBuilder.svelte'), /title="Drag to resize"/);
+});
+
+test('the background color box stays in place, disabled, while the background is transparent', async () => {
+  const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
+  assert.match(page, /<input type="checkbox" checked[^>]*>\s*Transparent/);
+  assert.match(page, /<input(?=[^>]*type="color")(?=[^>]*aria-label="Background color")(?=[^>]* disabled)[^>]*>/);
+  assert.doesNotMatch(page, /see-through/i);
+});
+
+test('messages hide after one of a few preset times, 30 seconds to begin with', async () => {
+  const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
+  const group = /aria-label="Hide messages after"[^>]*>(.*?)<\/div>/s.exec(page)?.[1] ?? '';
+  const buttons = [...group.matchAll(/<button[^>]*aria-pressed="(\w+)"[^>]*>(.*?)<\/button>/gs)];
+  assert.deepEqual(buttons.map(([, , label]) => label), ['Never', '2s', '5s', '10s', '15s', '30s', '60s']);
+  assert.deepEqual(buttons.filter(([, pressed]) => pressed === 'true').map(([, , label]) => label), ['30s']);
+});
+
+test('the hide time highlight, which slides between the buttons, starts on 30s', async () => {
+  const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
+  assert.match(page, /<div class="choices sliding[^"]*" style="--count: 7; --selected: 5;?"/);
+});
+
+test('each platform in the channel dropdown has its icon beside its name', async () => {
+  const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
+  const select = /<select[^>]*aria-label="Platform"[^>]*>(.*?)<\/select>/s.exec(page)?.[1] ?? '';
+  const options = [...select.matchAll(/<option[^>]*>(.*?)<\/option>/gs)].map(([, content]) => content);
+  assert.deepEqual(options.map((content) => content.replace(/<[^>]*>/g, '').trim()), ['Twitch', 'YouTube', 'Kick']);
+  for (const content of options) assert.match(content, /<svg.*<\/svg>/s);
+});
+
+test('the direction is offered as where new messages appear, the bottom to begin with', async () => {
+  const page = await renderPage('/src/overlays/OverlayBuilder.svelte');
+  const select = /<label[^>]*>\s*New messages\s*<select[^>]*>(.*?)<\/select>/s.exec(page)?.[1] ?? '';
+  assert.match(select, /<option value="up"[^>]* selected[^>]*>Bottom<\/option>/);
+  assert.match(select, /<option value="down"[^>]*>Top<\/option>/);
+});
+
+test('the link is headed Overlay link', async () => {
+  assert.match(await renderPage('/src/overlays/OverlayBuilder.svelte'), /<h2[^>]*>Overlay link<\/h2>/);
 });

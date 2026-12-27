@@ -46,7 +46,10 @@
 
 <form onsubmit={add}>
   <select bind:value={platform} aria-label="Platform">
-    {#each PLATFORMS as option}<option value={option}>{PLATFORM_NAMES[option]}</option>{/each}
+    <button><selectedcontent></selectedcontent></button>
+    {#each PLATFORMS as option}
+      <option value={option}><PlatformIcon platform={option} size={18} /><span>{PLATFORM_NAMES[option]}</span></option>
+    {/each}
   </select>
   <input bind:value={input} placeholder="Channel name or link" aria-label="Channel" spellcheck="false" />
   <button type="submit" disabled={isChecking || !input.trim()}>{isChecking ? 'Checking' : 'Add'}</button>
@@ -68,6 +71,18 @@
 <style>
   form { display: flex; gap: 8px; }
   form input { flex: 1; }
+  /* Only a base-select dropdown can show icons. Browsers without it keep their own, with the names alone. */
+  @supports (appearance: base-select) {
+    select, select::picker(select) { appearance: base-select; }
+    select { display: flex; flex: none; align-items: center; gap: 8px; width: 140px; cursor: pointer; }
+    form select > button { height: auto; padding: 0; background: none; color: inherit; font: inherit; }
+    selectedcontent, option { display: flex; align-items: center; gap: 8px; }
+    select::picker-icon { display: none; }
+    select::picker(select) { margin-top: 4px; padding: 4px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; color: var(--text); }
+    option { padding: 8px; border-radius: 2px; cursor: pointer; }
+    option:is(:hover, :focus-visible) { background: var(--line); outline: none; }
+    option::checkmark { display: none; }
+  }
   .problem { margin: 8px 0 0; color: #ff6b6b; }
   ul { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
   ul li { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: 4px; }

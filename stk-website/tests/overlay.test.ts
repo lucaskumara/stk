@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { draggedSize, normaliseChannel, parseConfig, toQuery, type OverlayConfig } from '../src/lib/overlay/config.ts';
+import { FADE_PRESETS, draggedSize, normaliseChannel, parseConfig, toQuery, type OverlayConfig } from '../src/lib/overlay/config.ts';
 import { applyEvent, visibleMessages, MAX_MESSAGES, type ChatMessage } from '../src/lib/overlay/messages.ts';
 import { isReconnect, parseTwitch } from '../src/lib/overlay/twitch.ts';
 import { findChannel } from '../src/lib/overlay/lookup.ts';
@@ -32,6 +32,12 @@ test('a config survives the link, and bad values fall back or clamp', () => {
     [junk.channels.twitch, junk.fontSize, junk.width, junk.height, junk.font, junk.background, junk.direction, junk.fadeSeconds, junk.showIcons],
     [['abc'], 36, 200, 600, 'instrument', '', 'up', 30, true],
   );
+});
+
+test('preset hide times survive the link, and so do times from older links', () => {
+  for (const seconds of [...FADE_PRESETS, 45, 120]) {
+    assert.equal(parseConfig(toQuery({ ...parseConfig(''), fadeSeconds: seconds })).fadeSeconds, seconds);
+  }
 });
 
 test('a Twitch message is read with its emotes, counted in code points', () => {
