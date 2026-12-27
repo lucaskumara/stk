@@ -1,21 +1,29 @@
 // Checks for the plugin's pure logic: what decides which streams start and what may be saved.
 // Built as its own program (no OBS needed) and run with ctest; see CLAUDE.md.
 
+#include <QCoreApplication>
+#include <QEvent>
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <cstdio>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../src/destination-config.hpp"
 #include "../src/main-service.hpp"
+#include "../src/browser-start.hpp"
+#include "../src/page-file.hpp"
 #include "../src/page-link.hpp"
 #include "../src/secret-store.hpp"
 #include "../src/settings-file.hpp"
 #include "../src/stream-stats.hpp"
+#include "../src/streaming-stopped.hpp"
 
 static int failures = 0;
 
@@ -342,8 +350,90 @@ static void neverTouchesThePageOnceClosed()
 	CHECK(!page.isReady() && !page.panel() && panel.scripts.empty());
 }
 
-int main()
+static void findsThePageInPortableObs()
 {
+	const QString page = absolutePageFile("../../plugins/stk/data/dock/index.html");
+	CHECK(QDir::isAbsolutePath(page) && !page.contains(".."));
+	CHECK(page ==
+	      QDir(QDir::cleanPath(QDir::currentPath() + "/../..")).filePath("plugins/stk/data/dock/index.html"));
+	// An installed OBS already gives the whole path.
+	const QString installed = QDir::rootPath() + "OBS Data/dock/index.html";
+	CHECK(absolutePageFile(installed) == installed);
+}
+
+// A browser panel, as far as BrowserStart sees one.
+class FakeBrowser : public QObject {
+	Q_OBJECT
+signals:
+	void urlChanged(const QString &url);
+};
+
+static void showTo(QObject &panel)
+{
+	QEvent shown(QEvent::Show);
+	QCoreApplication::sendEvent(&panel, &shown);
+}
+
+static void waitsForStartingBrowsers()
+{
+	FakeBrowser hidden;
+	BrowserStart never(&hidden, nullptr);
+	CHECK(!never.isPending()); // its browser only starts once it is shown
+
+	FakeBrowser browser;
+	BrowserStart start(&browser, nullptr);
+	showTo(browser);
+	CHECK(start.isPending());
+	finishStarting({&never, &start}, 20);
+	CHECK(start.isPending()); // gives up rather than hang
+
+	// As the real one does, the browser starts from a timer and reports back from another thread.
+	std::thread browserThread;
+	QTimer::singleShot(20, &browser, [&] {
+		browserThread = std::thread([&] { emit browser.urlChanged("file:///dock/index.html"); });
+	});
+	finishStarting({&never, &start}, 2000);
+	CHECK(!start.isPending());
+	CHECK(browserThread.joinable());
+	if (browserThread.joinable())
+		browserThread.join();
+}
+
+// OBS's main window and the dock, as far as connectStreamingStopped sees them.
+class FakeMainWindow : public QObject {
+	Q_OBJECT
+signals:
+	void StreamingStopped(bool withDelay = false);
+};
+class FakeDock : public QObject {
+	Q_OBJECT
+public:
+	std::vector<bool> stops;
+private slots:
+	void onStreamingStopped(bool withDelay) { stops.push_back(withDelay); }
+};
+
+static void hearsAboutStreamsThatNeverStarted()
+{
+	FakeMainWindow window;
+	FakeDock dock;
+	CHECK(connectStreamingStopped(&window, &dock));
+	emit window.StreamingStopped();
+	// Later, so it can't overtake the "starting" event OBS sent first.
+	CHECK(dock.stops.empty());
+	QCoreApplication::processEvents();
+	CHECK(dock.stops == std::vector<bool>{false});
+	emit window.StreamingStopped(true);
+	QCoreApplication::processEvents();
+	CHECK(dock.stops.back());
+}
+
+int main(int argc, char *argv[])
+{
+	QCoreApplication app(argc, argv);
+	waitsForStartingBrowsers();
+	hearsAboutStreamsThatNeverStarted();
+	findsThePageInPortableObs();
 	sendsToAnOpenPage();
 	neverTouchesThePageOnceClosed();
 	detectsMainPlatform();
@@ -363,3 +453,5 @@ int main()
 		std::printf("All plugin checks passed.\n");
 	return failures == 0 ? 0 : 1;
 }
+
+#include "plugin-tests.moc"

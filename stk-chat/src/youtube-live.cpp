@@ -3,6 +3,7 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QUrl>
 #include <optional>
 #include <string>
 
@@ -111,7 +112,8 @@ void YouTubeLive::lookup(const QString &channel)
 		worker_.join();
 
 	done_ = false;
-	const std::string url = "https://www.youtube.com/" + channel.toStdString() + "/live";
+	const std::string url =
+		"https://www.youtube.com/" + QUrl::toPercentEncoding(channel, "@/").toStdString() + "/live";
 	QPointer<YouTubeLive> self(this);
 
 	worker_ = std::thread([this, self, url, channel] {

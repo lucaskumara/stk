@@ -30,6 +30,7 @@ public:
 private slots:
 	void onPageTitle(const QString &title);
 	void onPageUrl(const QString &url);
+	void onStreamingStopped(bool withDelay);
 
 private:
 	struct Row {
@@ -58,6 +59,7 @@ private:
 
 	void refreshMainService();
 	void onFrontendEvent(int event);
+	void endStream();
 	void onExtraState(const QString &id, ExtraStreams::State state, const QString &message);
 	void startTimers();
 	void startExtras();

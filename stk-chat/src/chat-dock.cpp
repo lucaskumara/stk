@@ -14,12 +14,16 @@
 #include <obs-module.h>
 #include <plugin-support.h>
 
+#include "browser-start.hpp"
+#include "page-file.hpp"
 #include "settings-store.hpp"
 #include "third-party/browser-panel.hpp"
 
 namespace {
 
 constexpr int BROWSER_INIT_POLL_MS = 50;
+// A browser that is still starting when OBS exits is ready well within this.
+constexpr int BROWSER_START_MAX_MS = 3000;
 // YouTube is checked on a steady beat, so the page can count down to the next check: often while its
 // chat is on screen waiting for a stream, less when out of sight, and now and then once live to catch
 // the stream ending or a new one starting.
@@ -101,6 +105,8 @@ void ChatDock::onObsExit()
 	page_.close();
 	for (QTimer *timer : findChildren<QTimer *>(Qt::FindDirectChildrenOnly))
 		timer->stop();
+	// Last, because Qt keeps running meanwhile.
+	finishStarting(findChildren<BrowserStart *>(Qt::FindDirectChildrenOnly), BROWSER_START_MAX_MS);
 }
 
 bool ChatDock::createPage()
@@ -116,7 +122,7 @@ bool ChatDock::createPage()
 		obs_log(LOG_WARNING, "The dock page (data/dock/index.html) is missing from the plugin");
 		return false;
 	}
-	pageFile_ = QString::fromUtf8(path);
+	pageFile_ = absolutePageFile(QString::fromUtf8(path));
 	bfree(path);
 
 	cef->init_browser();
@@ -136,6 +142,7 @@ bool ChatDock::createPage()
 			obs_log(LOG_WARNING, "Could not create the dock's browser panel");
 			return;
 		}
+		new BrowserStart(panel, this);
 		// String-based connections: QCefWidget's meta-object lives in obs-browser, not in this plugin.
 		connect(panel, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
 		connect(panel, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
@@ -408,6 +415,7 @@ QCefWidget *ChatDock::chatPanel(Chat &chat)
 			obs_log(LOG_WARNING, "Could not create a chat panel");
 			return nullptr;
 		}
+		new BrowserStart(chat.panel, this);
 		chat.panelUrl = url;
 	} else if (chat.panelUrl != url) {
 		chat.panel->setURL(url.toStdString());

@@ -41,6 +41,8 @@ target_sources(
     src/chat-dock.cpp
     src/chat-dock.hpp
     src/chat-platforms.hpp
+    src/browser-start.hpp
+    src/page-file.hpp
     src/page-link.hpp
     src/settings-file.cpp
     src/settings-file.hpp
@@ -90,8 +92,9 @@ set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_nam
 # plugin; run them with `ctest --test-dir build_x64 -C RelWithDebInfo`.
 if(ENABLE_QT)
   enable_testing()
-  add_executable(${CMAKE_PROJECT_NAME}-tests tests/plugin-tests.cpp src/settings-file.cpp)
+  add_executable(${CMAKE_PROJECT_NAME}-tests tests/plugin-tests.cpp src/browser-start.hpp src/settings-file.cpp)
   target_link_libraries(${CMAKE_PROJECT_NAME}-tests PRIVATE Qt6::Core)
+  set_target_properties(${CMAKE_PROJECT_NAME}-tests PROPERTIES AUTOMOC ON)
   if(WIN32)
     # Puts Qt's DLLs next to the program so it starts without Qt on the PATH.
     add_custom_command(

@@ -12,7 +12,10 @@
 #include <obs-module.h>
 #include <plugin-support.h>
 
+#include "browser-start.hpp"
+#include "page-file.hpp"
 #include "settings-store.hpp"
+#include "streaming-stopped.hpp"
 #include "third-party/browser-panel.hpp"
 
 namespace {
@@ -20,6 +23,8 @@ namespace {
 constexpr int MAIN_SERVICE_POLL_MS = 2000;
 constexpr int STATS_POLL_MS = 2000;
 constexpr int BROWSER_INIT_POLL_MS = 50;
+// A browser that is still starting when OBS exits is ready well within this.
+constexpr int BROWSER_START_MAX_MS = 3000;
 constexpr const char *TITLE_PREFIX = "stk:";
 // The longest real command is a save with a key and URL at their limits, well under this.
 constexpr int MAX_COMMAND_LENGTH = 8 * 1024;
@@ -95,6 +100,8 @@ MultistreamDock::MultistreamDock(QWidget *parent) : QWidget(parent), streams_(th
 	startTimers();
 
 	obs_frontend_add_event_callback(frontendCallback, this);
+	if (!connectStreamingStopped(static_cast<QObject *>(obs_frontend_get_main_window()), this))
+		obs_log(LOG_WARNING, "Can't tell when a stream fails to start in this version of OBS");
 }
 
 void MultistreamDock::startTimers()
@@ -129,6 +136,8 @@ void MultistreamDock::onObsExit()
 	page_.close();
 	for (QTimer *timer : findChildren<QTimer *>(Qt::FindDirectChildrenOnly))
 		timer->stop();
+	// Last, because Qt keeps running meanwhile.
+	finishStarting(findChildren<BrowserStart *>(Qt::FindDirectChildrenOnly), BROWSER_START_MAX_MS);
 }
 
 bool MultistreamDock::createPage()
@@ -144,7 +153,7 @@ bool MultistreamDock::createPage()
 		return false;
 	}
 	// Always the bundled page on disk: it is never loaded from the network.
-	pageFile_ = QString::fromUtf8(path);
+	pageFile_ = absolutePageFile(QString::fromUtf8(path));
 	bfree(path);
 
 	// Safe to call more than once. Browser start-up finishes in the background; waiting for it here
@@ -161,6 +170,7 @@ bool MultistreamDock::createPage()
 			obs_log(LOG_WARNING, "Could not create the dock's browser panel");
 			return;
 		}
+		new BrowserStart(panel, this);
 		// String-based connections: QCefWidget's meta-object lives in obs-browser, not in this plugin.
 		connect(panel, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
 		connect(panel, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
@@ -448,16 +458,7 @@ void MultistreamDock::onFrontendEvent(int event)
 		streams_.stop();
 		break;
 	case OBS_FRONTEND_EVENT_STREAMING_STOPPED:
-		streams_.release();
-		mainStreamUp_ = false;
-		streamingActive_ = false;
-		for (Row &row : rows_) {
-			row.state = ExtraStreams::State::Idle;
-			row.message.clear();
-		}
-		main_.signature.clear();
-		refreshMainService();
-		pushState();
+		endStream();
 		break;
 	case OBS_FRONTEND_EVENT_PROFILE_CHANGED:
 	case OBS_FRONTEND_EVENT_FINISHED_LOADING:
@@ -470,6 +471,28 @@ void MultistreamDock::onFrontendEvent(int event)
 	default:
 		break;
 	}
+}
+
+void MultistreamDock::onStreamingStopped(bool withDelay)
+{
+	// With a delay, OBS is still sending; STREAMING_STOPPED follows when it is done.
+	if (!withDelay)
+		endStream();
+}
+
+// Runs twice for a stream that did start, so it must be safe to repeat.
+void MultistreamDock::endStream()
+{
+	streams_.release();
+	mainStreamUp_ = false;
+	streamingActive_ = false;
+	for (Row &row : rows_) {
+		row.state = ExtraStreams::State::Idle;
+		row.message.clear();
+	}
+	main_.signature.clear();
+	refreshMainService();
+	pushState();
 }
 
 void MultistreamDock::onExtraState(const QString &id, ExtraStreams::State state, const QString &message)

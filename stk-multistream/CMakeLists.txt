@@ -40,6 +40,9 @@ target_sources(
     src/plugin-main.cpp
     src/multistream-dock.cpp
     src/multistream-dock.hpp
+    src/browser-start.hpp
+    src/page-file.hpp
+    src/streaming-stopped.hpp
     src/page-link.hpp
     src/destination-config.hpp
     src/extra-streams.cpp
@@ -98,10 +101,12 @@ if(ENABLE_QT)
   add_executable(
     ${CMAKE_PROJECT_NAME}-tests
     tests/plugin-tests.cpp
+    src/browser-start.hpp
     src/secret-store.cpp
     src/settings-file.cpp
   )
   target_link_libraries(${CMAKE_PROJECT_NAME}-tests PRIVATE Qt6::Core)
+  set_target_properties(${CMAKE_PROJECT_NAME}-tests PROPERTIES AUTOMOC ON)
   if(WIN32)
     target_link_libraries(${CMAKE_PROJECT_NAME}-tests PRIVATE crypt32)
   endif()

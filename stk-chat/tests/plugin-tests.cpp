@@ -1,16 +1,23 @@
 // Checks for the plugin's pure logic: what channel a pasted name or link becomes, and which pages
 // that opens. Built as its own program (no OBS needed) and run with ctest; see CLAUDE.md.
 
+#include <QCoreApplication>
+#include <QEvent>
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <cstdio>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../src/chat-platforms.hpp"
+#include "../src/browser-start.hpp"
+#include "../src/page-file.hpp"
 #include "../src/page-link.hpp"
 #include "../src/settings-file.hpp"
 #include "../src/youtube-page.hpp"
@@ -51,6 +58,11 @@ static void normalisesYouTube()
 	CHECK(channel("youtube", "youtube.com/Foo/videos") == "!");
 	CHECK(channel("youtube", "channel/UCtooShort") == "!");
 	CHECK(channel("youtube", "@ab") == "!");
+	// Handles can use other alphabets, which a browser copies percent-encoded.
+	CHECK(channel("youtube", "@\u3042\u3044\u3046") == QString::fromUtf8("@\u3042\u3044\u3046"));
+	CHECK(channel("youtube", "https://www.youtube.com/@%E3%81%82%E3%81%84%E3%81%86") ==
+	      QString::fromUtf8("@\u3042\u3044\u3046"));
+	CHECK(channel("youtube", "@foo bar") == "!");
 	CHECK(channel("youtube", "") == "!");
 	CHECK(channel("youtube", QString(201, 'a').toUtf8().constData()) == "!");
 }
@@ -59,6 +71,10 @@ static void normalisesTwitchAndKick()
 {
 	CHECK(channel("twitch", "SomeStreamer") == "SomeStreamer");
 	CHECK(channel("twitch", "https://www.twitch.tv/SomeStreamer/videos?filter=all") == "SomeStreamer");
+	CHECK(channel("twitch", "https://www.twitch.tv/popout/SomeStreamer/chat?popout=") == "SomeStreamer");
+	CHECK(channel("twitch", "twitch.tv/popout/moderator/SomeStreamer/chat") == "SomeStreamer");
+	CHECK(channel("twitch", "popout") == "popout");
+	CHECK(channel("kick", "https://kick.com/popout/some-streamer/chat") == "some-streamer");
 	CHECK(channel("twitch", "some-streamer") == "!");
 	CHECK(channel("twitch", "ab") == "!");
 	CHECK(channel("kick", "https://kick.com/some-streamer") == "some-streamer");
@@ -250,8 +266,60 @@ static void neverTouchesThePageOnceClosed()
 	CHECK(!page.isReady() && !page.panel() && panel.scripts.empty());
 }
 
-int main()
+static void findsThePageInPortableObs()
 {
+	const QString page = absolutePageFile("../../plugins/stk/data/dock/index.html");
+	CHECK(QDir::isAbsolutePath(page) && !page.contains(".."));
+	CHECK(page ==
+	      QDir(QDir::cleanPath(QDir::currentPath() + "/../..")).filePath("plugins/stk/data/dock/index.html"));
+	// An installed OBS already gives the whole path.
+	const QString installed = QDir::rootPath() + "OBS Data/dock/index.html";
+	CHECK(absolutePageFile(installed) == installed);
+}
+
+// A browser panel, as far as BrowserStart sees one.
+class FakeBrowser : public QObject {
+	Q_OBJECT
+signals:
+	void urlChanged(const QString &url);
+};
+
+static void showTo(QObject &panel)
+{
+	QEvent shown(QEvent::Show);
+	QCoreApplication::sendEvent(&panel, &shown);
+}
+
+static void waitsForStartingBrowsers()
+{
+	FakeBrowser hidden;
+	BrowserStart never(&hidden, nullptr);
+	CHECK(!never.isPending()); // its browser only starts once it is shown
+
+	FakeBrowser browser;
+	BrowserStart start(&browser, nullptr);
+	showTo(browser);
+	CHECK(start.isPending());
+	finishStarting({&never, &start}, 20);
+	CHECK(start.isPending()); // gives up rather than hang
+
+	// As the real one does, the browser starts from a timer and reports back from another thread.
+	std::thread browserThread;
+	QTimer::singleShot(20, &browser, [&] {
+		browserThread = std::thread([&] { emit browser.urlChanged("file:///dock/index.html"); });
+	});
+	finishStarting({&never, &start}, 2000);
+	CHECK(!start.isPending());
+	CHECK(browserThread.joinable());
+	if (browserThread.joinable())
+		browserThread.join();
+}
+
+int main(int argc, char *argv[])
+{
+	QCoreApplication app(argc, argv);
+	waitsForStartingBrowsers();
+	findsThePageInPortableObs();
 	sendsToAnOpenPage();
 	neverTouchesThePageOnceClosed();
 	normalisesYouTube();
@@ -265,3 +333,5 @@ int main()
 		std::printf("All plugin checks passed.\n");
 	return failures == 0 ? 0 : 1;
 }
+
+#include "plugin-tests.moc"

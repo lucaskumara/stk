@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { send } from './bridge';
   import { healthStatus } from './health';
   import Logo from './Logo.svelte';
   import type { PlatformState } from './types';
-  import { checkServerUrl, checkStreamKey } from './validation';
+  import { fieldsToSave } from './save-command';
 
   let {
     platform,
@@ -26,9 +25,9 @@
     onmove: (toIndex: number) => void;
   } = $props();
 
-  // Saved values never come back to the page. A set-up platform shows this in its password fields so
-  // the user can see something is saved; it is never sent, because untouched fields are left out of save.
-  const MASK = 'xxxxxxxxxxxxxxxxxxxx';
+  // Saved values never come back to the page. A set-up platform's empty fields show this so the user
+  // can see something is saved. It is only a placeholder, so it can't end up in what they type.
+  const SAVED_DOTS = '••••••••••••••••••••';
 
   const nameDisabled = $derived(isMain || platform.locked);
   const switchDisabled = $derived(platform.locked || !platform.configured);
@@ -48,43 +47,27 @@
 
   let server = $state('');
   let key = $state('');
-  let serverTouched = $state(false);
-  let keyTouched = $state(false);
   let error = $state('');
   let saving = $state(false);
 
-  // Fresh fields each time the row opens. Untracked so a state push from OBS doesn't wipe typing.
+  // Fresh fields each time the row opens.
   $effect(() => {
     if (!open) return;
-    const configured = untrack(() => platform.configured);
-    server = configured ? MASK : '';
-    key = configured ? MASK : '';
-    serverTouched = keyTouched = false;
-    error = '';
+    server = key = error = '';
   });
-
-  function selectIfMasked(e: FocusEvent & { currentTarget: HTMLInputElement }, touched: boolean) {
-    // Typing over the dots replaces the saved value rather than appending to the stand-in.
-    if (!touched && platform.configured) e.currentTarget.select();
-  }
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
-    const command: { serverUrl?: string; streamKey?: string } = {};
-    if (platform.needsServer && (serverTouched || !platform.configured)) command.serverUrl = server.trim();
-    if (keyTouched || !platform.configured) command.streamKey = key.trim();
-
-    error =
-      (command.serverUrl !== undefined ? checkServerUrl(command.serverUrl) : '') ||
-      (command.streamKey !== undefined ? checkStreamKey(command.streamKey) : '');
+    const { fields, error: problemTyped } = fieldsToSave(platform, { server, key });
+    error = problemTyped;
     if (error) return;
-    if (command.serverUrl === undefined && command.streamKey === undefined) {
+    if (Object.keys(fields).length === 0) {
       ontoggleopen(false);
       return;
     }
 
     saving = true;
-    const problem = await send({ type: 'save', id: platform.id, ...command });
+    const problem = await send({ type: 'save', id: platform.id, ...fields });
     saving = false;
     if (problem) error = problem;
     else ontoggleopen(false);
@@ -174,9 +157,8 @@
           type="password"
           autocomplete="off"
           spellcheck="false"
+          placeholder={platform.configured ? SAVED_DOTS : ''}
           bind:value={server}
-          oninput={() => (serverTouched = true)}
-          onfocus={(e) => selectIfMasked(e, serverTouched)}
         />
       </label>
     {/if}
@@ -186,9 +168,8 @@
         type="password"
         autocomplete="off"
         spellcheck="false"
+        placeholder={platform.configured ? SAVED_DOTS : ''}
         bind:value={key}
-        oninput={() => (keyTouched = true)}
-        onfocus={(e) => selectIfMasked(e, keyTouched)}
       />
     </label>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -305,6 +286,7 @@
     font: 13px var(--mono);
     outline: none;
   }
+  input::placeholder { color: var(--text); opacity: 1; }
   input:focus { border-color: var(--text); }
   .error { margin: 0; font-size: 12px; line-height: 16px; color: var(--red); }
 

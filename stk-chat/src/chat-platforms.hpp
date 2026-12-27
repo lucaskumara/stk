@@ -43,7 +43,8 @@ namespace Channels {
 // channel, or an empty string with a user-facing problem in `problem`.
 inline QString normalise(const QString &platformId, QString input, QString &problem)
 {
-	input = input.trimmed();
+	// Links copied from a browser have other alphabets percent-encoded.
+	input = QUrl::fromPercentEncoding(input.trimmed().toUtf8());
 	problem.clear();
 	if (input.isEmpty()) {
 		problem = QStringLiteral("Enter a channel.");
@@ -65,7 +66,8 @@ inline QString normalise(const QString &platformId, QString input, QString &prob
 		// A bare name with a path or query after it is some other kind of link (/user/..., /watch?v=...).
 		const bool bareName = !input.contains(QLatin1Char('/')) && !input.contains(QLatin1Char('?'));
 		input = input.section(QLatin1Char('?'), 0, 0);
-		static const QRegularExpression handle(QStringLiteral("^@?([A-Za-z0-9._-]{3,30})(/.*)?$"));
+		static const QRegularExpression handle(
+			QStringLiteral("^@?([\\p{L}\\p{M}\\p{N}._\\x{00B7}-]{3,30})(/.*)?$"));
 		static const QRegularExpression channelId(QStringLiteral("^channel/(UC[A-Za-z0-9_-]{22})(/.*)?$"));
 		auto id = channelId.match(input);
 		if (id.hasMatch())
@@ -80,6 +82,10 @@ inline QString normalise(const QString &platformId, QString input, QString &prob
 	const bool twitch = platformId == QLatin1String("twitch");
 	input.remove(QRegularExpression(twitch ? QStringLiteral("^twitch\\.tv/") : QStringLiteral("^kick\\.com/"),
 					QRegularExpression::CaseInsensitiveOption));
+	// Chat's own links (popout/<channel>/chat, moderator/<channel>) name the channel second.
+	static const QRegularExpression chatLink(QStringLiteral("^((popout|moderator)/)+(?=.)"),
+						 QRegularExpression::CaseInsensitiveOption);
+	input.remove(chatLink);
 	input = input.section(QLatin1Char('/'), 0, 0).section(QLatin1Char('?'), 0, 0);
 	static const QRegularExpression twitchName(QStringLiteral("^[A-Za-z0-9_]{3,25}$"));
 	static const QRegularExpression kickName(QStringLiteral("^[A-Za-z0-9_-]{3,25}$"));
