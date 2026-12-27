@@ -124,6 +124,13 @@ MultistreamDock::~MultistreamDock()
 	obs_frontend_remove_event_callback(frontendCallback, this);
 }
 
+void MultistreamDock::onObsExit()
+{
+	page_.close();
+	for (QTimer *timer : findChildren<QTimer *>(Qt::FindDirectChildrenOnly))
+		timer->stop();
+}
+
 bool MultistreamDock::createPage()
 {
 	// Kept for the life of OBS, as OBS keeps its own: the browser widgets come from it.
@@ -149,15 +156,16 @@ bool MultistreamDock::createPage()
 			return;
 		waitTimer->deleteLater();
 
-		page_ = cef->create_widget(this, pageUrlString(pageFile_), nullptr);
-		if (!page_) {
+		QCefWidget *panel = cef->create_widget(this, pageUrlString(pageFile_), nullptr);
+		if (!panel) {
 			obs_log(LOG_WARNING, "Could not create the dock's browser panel");
 			return;
 		}
 		// String-based connections: QCefWidget's meta-object lives in obs-browser, not in this plugin.
-		connect(page_, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
-		connect(page_, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
-		layout()->addWidget(page_);
+		connect(panel, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
+		connect(panel, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
+		layout()->addWidget(panel);
+		page_.attach(panel);
 	});
 	waitTimer->start(BROWSER_INIT_POLL_MS);
 	return true;
@@ -165,6 +173,8 @@ bool MultistreamDock::createPage()
 
 void MultistreamDock::onPageUrl(const QString &url)
 {
+	if (page_.isClosed())
+		return;
 	// The page has no links of its own, so anywhere else got there by accident: go back. CEF reports
 	// the address percent-encoded, so compare files, not strings.
 	const QUrl current(url);
@@ -172,21 +182,13 @@ void MultistreamDock::onPageUrl(const QString &url)
 		return;
 	if (current.isLocalFile() && QFileInfo(current.toLocalFile()) == QFileInfo(pageFile_))
 		return;
-	pageReady_ = false;
-	page_->setURL(pageUrlString(pageFile_));
-}
-
-void MultistreamDock::sendToPage(const QJsonObject &message)
-{
-	if (!page_)
-		return;
-	const QByteArray json = QJsonDocument(message).toJson(QJsonDocument::Compact);
-	page_->executeJavaScript("window.stkReceive && window.stkReceive(" + json.toStdString() + ");");
+	page_.setReady(false);
+	page_.panel()->setURL(pageUrlString(pageFile_));
 }
 
 void MultistreamDock::pushState()
 {
-	if (!pageReady_)
+	if (!page_.isReady())
 		return;
 
 	QJsonArray platforms;
@@ -216,11 +218,13 @@ void MultistreamDock::pushState()
 		 }},
 		{"platforms", platforms},
 	};
-	sendToPage(QJsonObject{{"type", "state"}, {"state", state}});
+	page_.send(QJsonObject{{"type", "state"}, {"state", state}});
 }
 
 void MultistreamDock::onPageTitle(const QString &title)
 {
+	if (page_.isClosed())
+		return;
 	// Only the page's own commands; its plain title and anything malformed are ignored.
 	if (!title.startsWith(QLatin1String(TITLE_PREFIX)) || title.size() > MAX_COMMAND_LENGTH)
 		return;
@@ -235,7 +239,7 @@ void MultistreamDock::onPageTitle(const QString &title)
 	QJsonObject ack{{"type", "ack"}, {"seq", seq}};
 	if (!problem.isEmpty())
 		ack.insert("error", problem);
-	sendToPage(ack);
+	page_.send(ack);
 	pushState();
 }
 
@@ -252,7 +256,7 @@ QString MultistreamDock::handleCommand(const QJsonObject &command)
 {
 	const QString type = command.value("type").toString();
 	if (type == "ready") {
-		pageReady_ = true;
+		page_.setReady(true);
 		return QString();
 	}
 	if (type == "setOrder")
@@ -360,6 +364,9 @@ void MultistreamDock::showEvent(QShowEvent *event)
 void MultistreamDock::frontendCallback(enum obs_frontend_event event, void *data)
 {
 	auto *dock = static_cast<MultistreamDock *>(data);
+	// Straight away, not queued: OBS shuts its browser down right after this event.
+	if (event == OBS_FRONTEND_EVENT_EXIT)
+		dock->onObsExit();
 	QMetaObject::invokeMethod(dock, [dock, event] { dock->onFrontendEvent(event); }, Qt::QueuedConnection);
 }
 

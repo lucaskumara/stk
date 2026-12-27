@@ -80,9 +80,28 @@ ChatDock::ChatDock(QWidget *parent) : QWidget(parent), youtube_(this)
 	youtubeTimer_->setSingleShot(true);
 	connect(youtubeTimer_, &QTimer::timeout, this, &ChatDock::checkYouTube);
 	QTimer::singleShot(0, this, &ChatDock::checkYouTube);
+
+	obs_frontend_add_event_callback(frontendCallback, this);
 }
 
-ChatDock::~ChatDock() = default;
+ChatDock::~ChatDock()
+{
+	obs_frontend_remove_event_callback(frontendCallback, this);
+}
+
+void ChatDock::frontendCallback(enum obs_frontend_event event, void *data)
+{
+	// Straight away, not queued: OBS shuts its browser down right after this event.
+	if (event == OBS_FRONTEND_EVENT_EXIT)
+		static_cast<ChatDock *>(data)->onObsExit();
+}
+
+void ChatDock::onObsExit()
+{
+	page_.close();
+	for (QTimer *timer : findChildren<QTimer *>(Qt::FindDirectChildrenOnly))
+		timer->stop();
+}
 
 bool ChatDock::createPage()
 {
@@ -112,15 +131,16 @@ bool ChatDock::createPage()
 		static QCefCookieManager *cookies = cef_->create_cookie_manager("stk_chat", true);
 		cookies_ = cookies;
 
-		page_ = cef_->create_widget(this, urlString(pageFile_), nullptr);
-		if (!page_) {
+		QCefWidget *panel = cef_->create_widget(this, urlString(pageFile_), nullptr);
+		if (!panel) {
 			obs_log(LOG_WARNING, "Could not create the dock's browser panel");
 			return;
 		}
 		// String-based connections: QCefWidget's meta-object lives in obs-browser, not in this plugin.
-		connect(page_, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
-		connect(page_, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
-		layout()->addWidget(page_);
+		connect(panel, SIGNAL(titleChanged(QString)), this, SLOT(onPageTitle(QString)));
+		connect(panel, SIGNAL(urlChanged(QString)), this, SLOT(onPageUrl(QString)));
+		layout()->addWidget(panel);
+		page_.attach(panel);
 	});
 	waitTimer->start(BROWSER_INIT_POLL_MS);
 	return true;
@@ -128,22 +148,16 @@ bool ChatDock::createPage()
 
 void ChatDock::onPageUrl(const QString &url)
 {
+	if (page_.isClosed())
+		return;
 	// The page has no links of its own, so anywhere else got there by accident: go back.
 	const QUrl current(url);
 	if (current.isEmpty() || current.scheme() == QLatin1String("about"))
 		return;
 	if (current.isLocalFile() && QFileInfo(current.toLocalFile()) == QFileInfo(pageFile_))
 		return;
-	pageReady_ = false;
-	page_->setURL(urlString(pageFile_));
-}
-
-void ChatDock::sendToPage(const QJsonObject &message)
-{
-	if (!page_)
-		return;
-	const QByteArray json = QJsonDocument(message).toJson(QJsonDocument::Compact);
-	page_->executeJavaScript("window.stkReceive && window.stkReceive(" + json.toStdString() + ");");
+	page_.setReady(false);
+	page_.panel()->setURL(urlString(pageFile_));
 }
 
 bool ChatDock::chatReady(const Chat &chat) const
@@ -155,7 +169,7 @@ bool ChatDock::chatReady(const Chat &chat) const
 
 void ChatDock::pushState()
 {
-	if (!pageReady_)
+	if (!page_.isReady())
 		return;
 
 	QJsonArray chats;
@@ -177,11 +191,13 @@ void ChatDock::pushState()
 	const QJsonObject state{{"active", activeId_.isEmpty() ? QJsonValue() : QJsonValue(activeId_)},
 				{"layout", layout_},
 				{"chats", chats}};
-	sendToPage(QJsonObject{{"type", "state"}, {"state", state}});
+	page_.send(QJsonObject{{"type", "state"}, {"state", state}});
 }
 
 void ChatDock::onPageTitle(const QString &title)
 {
+	if (page_.isClosed())
+		return;
 	if (!title.startsWith(QLatin1String(TITLE_PREFIX)) || title.size() > MAX_COMMAND_LENGTH)
 		return;
 
@@ -195,7 +211,7 @@ void ChatDock::onPageTitle(const QString &title)
 	QJsonObject ack{{"type", "ack"}, {"seq", seq}};
 	if (!problem.isEmpty())
 		ack.insert("error", problem);
-	sendToPage(ack);
+	page_.send(ack);
 	// A new tab, layout or channel can bring the YouTube chat into view: check it sooner.
 	scheduleYouTube();
 	pushState();
@@ -215,7 +231,7 @@ QString ChatDock::handleCommand(const QJsonObject &command)
 {
 	const QString type = command.value("type").toString();
 	if (type == "ready") {
-		pageReady_ = true;
+		page_.setReady(true);
 		return QString();
 	}
 	if (type == "setSlots")
@@ -360,9 +376,9 @@ void ChatDock::resizeEvent(QResizeEvent *event)
 
 void ChatDock::applySlots()
 {
-	if (!page_)
+	if (!page_.panel())
 		return;
-	const QPoint origin = page_->geometry().topLeft();
+	const QPoint origin = page_.panel()->geometry().topLeft();
 	for (Chat &chat : chats_) {
 		const auto slot = slots_.constFind(chat.config.id);
 		const bool show = slot != slots_.constEnd() && !slot->isEmpty() && chatReady(chat);
@@ -407,6 +423,8 @@ bool ChatDock::youtubeInView() const
 
 void ChatDock::scheduleYouTube()
 {
+	if (page_.isClosed())
+		return;
 	Chat *chat = findChat(QStringLiteral("youtube"));
 	if (!chat || !chat->config.isOn()) {
 		youtubeTimer_->stop();
@@ -423,6 +441,8 @@ void ChatDock::scheduleYouTube()
 
 void ChatDock::checkYouTube()
 {
+	if (page_.isClosed())
+		return;
 	Chat *chat = findChat(QStringLiteral("youtube"));
 	if (!chat || !chat->config.isOn()) {
 		youtubeTimer_->stop();
@@ -444,6 +464,8 @@ void ChatDock::checkYouTube()
 
 void ChatDock::onYouTubeResult(const QString &channel, YouTubeLive::Status status, const QString &videoId)
 {
+	if (page_.isClosed())
+		return;
 	Chat *chat = findChat(QStringLiteral("youtube"));
 	if (!chat)
 		return;

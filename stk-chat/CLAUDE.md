@@ -19,7 +19,7 @@ Configuring also builds `dock-ui/` into `data/dock/index.html` (git-ignored). Ou
 
 To work on the dock UI alone, run `npm run dev` in `dock-ui/` (port 5179; `.claude/launch.json` at the repo root has it as `chat-dock-ui`). A mock OBS (`src/dev/`) answers the page's commands and can make the YouTube check find a stream, nothing, no channel or a network error. In dev the chat area shows a placeholder: the real chats only exist in OBS. `npm run check` type-checks.
 
-Tests: `tests/plugin-tests.cpp` checks `chat-platforms.hpp` (channel normalising and page URLs), `youtube-page.hpp` and the settings file as its own program that needs no OBS, built with the plugin; run it with `ctest --test-dir build_x64 -C RelWithDebInfo`. In `dock-ui/`, `npm test` checks the page bridge, `order.ts` and `view.ts`. No CI. Format C++ with clang-format 19 and CMake with gersemi before committing.
+Tests: `tests/plugin-tests.cpp` checks `chat-platforms.hpp` (channel normalising and page URLs), `youtube-page.hpp`, `page-link.hpp` and the settings file as its own program that needs no OBS, built with the plugin; run it with `ctest --test-dir build_x64 -C RelWithDebInfo`. In `dock-ui/`, `npm test` checks the page bridge, `order.ts` and `view.ts`. No CI. Format C++ with clang-format 19 and CMake with gersemi before committing.
 
 ## Architecture
 
@@ -34,6 +34,7 @@ Tests: `tests/plugin-tests.cpp` checks `chat-platforms.hpp` (channel normalising
 ## Things that are easy to get wrong
 
 - The page panel only ever loads the bundled `file://` page; `onPageUrl` sends it back if it navigates. Its CSP blocks the network. Never load a platform page in it: platform pages go in chat panels only.
+- OBS tears its browser down at exit while the dock still exists. Reach the page only through `PageLink` (`page-link.hpp`), which `onObsExit` closes on `OBS_FRONTEND_EVENT_EXIT`, and check `page_.isClosed()` in anything else that can run late.
 - YouTube's `/live` page format is not an API and can change. If the YouTube chat stops finding streams, check the canonical-link and `isLiveNow` regexes in `youtube-page.hpp` first.
 - `.gitignore` is an allowlist, as in stk-multistream.
 - The design is on Claude Design canvases: the dock (https://claude.ai/artifact/QyinW15kfpWk8e4EHQFWHe) and the shared STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo). Tabs is the default layout.

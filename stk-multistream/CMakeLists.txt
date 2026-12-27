@@ -40,6 +40,7 @@ target_sources(
     src/plugin-main.cpp
     src/multistream-dock.cpp
     src/multistream-dock.hpp
+    src/page-link.hpp
     src/destination-config.hpp
     src/extra-streams.cpp
     src/extra-streams.hpp

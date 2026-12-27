@@ -7,7 +7,10 @@
 #include <QWidget>
 #include <vector>
 
+#include <obs-frontend-api.h>
+
 #include "chat-platforms.hpp"
+#include "page-link.hpp"
 #include "youtube-live.hpp"
 
 struct QCef;
@@ -51,8 +54,10 @@ private:
 		QString panelUrl;
 	};
 
+	static void frontendCallback(enum obs_frontend_event event, void *data);
+	void onObsExit();
+
 	bool createPage();
-	void sendToPage(const QJsonObject &message);
 	void pushState();
 	QString handleCommand(const QJsonObject &command);
 	QString setOrder(const QJsonArray &order);
@@ -81,9 +86,8 @@ private:
 
 	QCef *cef_ = nullptr;
 	QCefCookieManager *cookies_ = nullptr;
-	QCefWidget *page_ = nullptr;
+	PageLink<QCefWidget> page_;
 	QString pageFile_;
-	bool pageReady_ = false;
 
 	YouTubeLive youtube_;
 	QTimer *youtubeTimer_;

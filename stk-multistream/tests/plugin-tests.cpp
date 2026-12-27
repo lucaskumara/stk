@@ -7,9 +7,12 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 #include "../src/destination-config.hpp"
 #include "../src/main-service.hpp"
+#include "../src/page-link.hpp"
 #include "../src/secret-store.hpp"
 #include "../src/settings-file.hpp"
 #include "../src/stream-stats.hpp"
@@ -132,7 +135,9 @@ static void savesAndLoadsSettings()
 	CHECK(dir.isValid());
 	const QString path = dir.filePath("sub/destinations.json");
 	QStringList warnings;
-	const auto warn = [&](const QString &m) { warnings << m; };
+	const auto warn = [&](const QString &m) {
+		warnings << m;
+	};
 
 	std::vector<DestinationConfig> saved = freshConfigs();
 	// The user's order: Kick, Twitch, YouTube.
@@ -169,7 +174,8 @@ static void loadsOddSettingsFiles()
 {
 	QTemporaryDir dir;
 	const QString path = dir.filePath("destinations.json");
-	const auto warn = [](const QString &) {};
+	const auto warn = [](const QString &) {
+	};
 
 	// No file: nothing changes.
 	std::vector<DestinationConfig> configs = freshConfigs();
@@ -207,7 +213,9 @@ static void flagsPlaintextKeysForResave()
 	const QString path = dir.filePath("destinations.json");
 	const QStringList warnings;
 	QStringList seen;
-	const auto warn = [&](const QString &m) { seen << m; };
+	const auto warn = [&](const QString &m) {
+		seen << m;
+	};
 
 	const QJsonArray legacy{QJsonObject{{"id", "twitch"}, {"streamKey", "live_old_plaintext"}}};
 	writeAll(path, QJsonDocument(QJsonObject{{"destinations", legacy}}).toJson());
@@ -288,8 +296,56 @@ static void streamsOnlySwitchedOnDestinations()
 	CHECK(!shouldStream(config));
 }
 
+// Stands in for OBS's browser panel, which crashes OBS when it is used after OBS has shut it down.
+struct FakePanel {
+	std::vector<std::string> scripts;
+	void executeJavaScript(const std::string &script) { scripts.push_back(script); }
+};
+
+static void sendsToAnOpenPage()
+{
+	FakePanel panel;
+	PageLink<FakePanel> page;
+	page.send({{"type", "early"}});
+	page.setReady(true);
+	CHECK(!page.isReady());
+
+	page.attach(&panel);
+	CHECK(page.panel() == &panel && !page.isReady());
+	page.setReady(true);
+	CHECK(page.isReady());
+	page.send({{"type", "state"}});
+	CHECK(panel.scripts ==
+	      std::vector<std::string>{"window.stkReceive && window.stkReceive({\"type\":\"state\"});"});
+
+	page.setReady(false);
+	CHECK(!page.isReady());
+}
+
+static void neverTouchesThePageOnceClosed()
+{
+	FakePanel panel;
+	PageLink<FakePanel> page;
+	page.attach(&panel);
+	page.setReady(true);
+	CHECK(!page.isClosed());
+
+	page.close();
+	CHECK(page.isClosed() && !page.isReady() && !page.panel());
+	page.send({{"type", "state"}});
+	CHECK(panel.scripts.empty());
+
+	// Nothing that arrives late may open it again: the browser starting up, or the page's "ready".
+	page.attach(&panel);
+	page.setReady(true);
+	page.send({{"type", "state"}});
+	CHECK(!page.isReady() && !page.panel() && panel.scripts.empty());
+}
+
 int main()
 {
+	sendsToAnOpenPage();
+	neverTouchesThePageOnceClosed();
 	detectsMainPlatform();
 	checksStreamKeys();
 	checksServerUrls();

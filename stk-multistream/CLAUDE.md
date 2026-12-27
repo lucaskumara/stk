@@ -21,7 +21,7 @@ To work on the dock UI alone, run `npm run dev` in `dock-ui/` (port 5178; `.clau
 
 To try a build, close OBS first (it locks the loaded DLL), then copy that folder's contents to `%ProgramData%\obs-studio\plugins\stk-multistream\`. The README has the exact commands. Use the OBS 32+ layout (DLL directly in the plugin folder): a DLL under `bin\64bit\` still loads but OBS's Plugin Manager marks it "Legacy". `data/manifest.json` is generated from `buildspec.json` (`cmake/common/manifest.json.in`) and gives the Plugin Manager the display name and version. Renaming the plugin means removing the old folder, or OBS loads both.
 
-Tests: `tests/plugin-tests.cpp` checks the pure logic (`detectPlatform`, `destination-config.hpp`, the settings file, key encryption, bitrate) as its own program that needs no OBS, built with the plugin; run it with `ctest --test-dir build_x64 -C RelWithDebInfo`. Keep that logic in headers that need only Qt so it stays testable. In `dock-ui/`, `npm test` checks the page bridge, `order.ts`, `health.ts` and `validation.ts` (`tests/`, Node's test runner; give `validation.ts` the same inputs as the C++ checks). There is, for now, no CI (the template's GitHub Actions were removed; restore them from `obs-plugintemplate` when needed). Format C++ with clang-format 19 (`.clang-format`) and CMake with gersemi (`.gersemirc`) before committing.
+Tests: `tests/plugin-tests.cpp` checks the pure logic (`detectPlatform`, `destination-config.hpp`, the settings file, key encryption, bitrate, `page-link.hpp`) as its own program that needs no OBS, built with the plugin; run it with `ctest --test-dir build_x64 -C RelWithDebInfo`. Keep that logic in headers that need only Qt so it stays testable. In `dock-ui/`, `npm test` checks the page bridge, `order.ts`, `health.ts` and `validation.ts` (`tests/`, Node's test runner; give `validation.ts` the same inputs as the C++ checks). There is, for now, no CI (the template's GitHub Actions were removed; restore them from `obs-plugintemplate` when needed). Format C++ with clang-format 19 (`.clang-format`) and CMake with gersemi (`.gersemirc`) before committing.
 
 ## Architecture
 
@@ -38,6 +38,7 @@ The plugin never replaces OBS's own streaming. The main stream always goes throu
 
 ## Things that are easy to get wrong
 
+- OBS tears its browser down at exit while the dock still exists. Reach the page only through `PageLink` (`page-link.hpp`), which `onObsExit` closes on `OBS_FRONTEND_EVENT_EXIT`, and check `page_.isClosed()` in anything else that can run late.
 - Ownership of OBS objects differs: `obs_frontend_get_streaming_output()` returns a new reference (release it), while `obs_frontend_get_streaming_service()` does not (don't release it).
 - If the main output has more than one video encoder (Twitch Enhanced Broadcasting), sharing one encoder is wrong, so `ExtraStreams::start` refuses and reports an error instead.
 - Saved stream keys and server URLs never go to the page. A set-up platform's fields show a stand-in of dots; `save` leaves out any field the user didn't touch, and C++ keeps the saved value for it. Keep it that way: the page is a browser, and anything sent there can be read by its scripts.

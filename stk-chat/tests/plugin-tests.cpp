@@ -7,8 +7,11 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 #include "../src/chat-platforms.hpp"
+#include "../src/page-link.hpp"
 #include "../src/settings-file.hpp"
 #include "../src/youtube-page.hpp"
 
@@ -74,7 +77,8 @@ static void buildsPageUrls()
 	// YouTube's chat needs the live video; its channel page keeps the handle's capitals.
 	ChatConfig youtube{"youtube", "YouTube", "@Foo"};
 	CHECK(Channels::chatUrl(youtube).isEmpty());
-	CHECK(Channels::chatUrl(youtube, "dQw4w9WgXcQ") == "https://www.youtube.com/live_chat?is_popout=1&v=dQw4w9WgXcQ");
+	CHECK(Channels::chatUrl(youtube, "dQw4w9WgXcQ") ==
+	      "https://www.youtube.com/live_chat?is_popout=1&v=dQw4w9WgXcQ");
 	CHECK(Channels::channelPageUrl(youtube) == "https://www.youtube.com/@Foo");
 
 	ChatConfig byId{"youtube", "YouTube", "channel/UCabcdefghijklmnopqrstuv"};
@@ -150,8 +154,9 @@ static void loadsOddChatSettingsFiles()
 		QJsonObject{{"id", "kick"}, {"channel", "has space!"}, {"enabled", true}},
 		QJsonObject{{"id", "twitch"}, {"channel", "SomeName"}, {"enabled", true}},
 	};
-	writeFile(path, QJsonDocument(QJsonObject{{"chats", entries}, {"layout", "diagonal"}, {"active", "twitch"}})
-				.toJson());
+	writeFile(
+		path,
+		QJsonDocument(QJsonObject{{"chats", entries}, {"layout", "diagonal"}, {"active", "twitch"}}).toJson());
 	chats = freshChats();
 	settings = SettingsFile::load(chats, path);
 	CHECK(chats.size() == 3);
@@ -161,8 +166,9 @@ static void loadsOddChatSettingsFiles()
 	CHECK(settings.layout == "tabs" && settings.activeId == "twitch");
 
 	// Switched on in the file but with no channel: stays off.
-	writeFile(path, QJsonDocument(QJsonObject{{"chats", QJsonArray{QJsonObject{{"id", "twitch"}, {"enabled", true}}}}})
-				.toJson());
+	writeFile(path,
+		  QJsonDocument(QJsonObject{{"chats", QJsonArray{QJsonObject{{"id", "twitch"}, {"enabled", true}}}}})
+			  .toJson());
 	chats = freshChats();
 	SettingsFile::load(chats, path);
 	CHECK(!chats[0].enabled);
@@ -198,8 +204,56 @@ static void readsYouTubeLivePages()
 	CHECK(liveVideo("") == "!");
 }
 
+// Stands in for OBS's browser panel, which crashes OBS when it is used after OBS has shut it down.
+struct FakePanel {
+	std::vector<std::string> scripts;
+	void executeJavaScript(const std::string &script) { scripts.push_back(script); }
+};
+
+static void sendsToAnOpenPage()
+{
+	FakePanel panel;
+	PageLink<FakePanel> page;
+	page.send({{"type", "early"}});
+	page.setReady(true);
+	CHECK(!page.isReady());
+
+	page.attach(&panel);
+	CHECK(page.panel() == &panel && !page.isReady());
+	page.setReady(true);
+	CHECK(page.isReady());
+	page.send({{"type", "state"}});
+	CHECK(panel.scripts ==
+	      std::vector<std::string>{"window.stkReceive && window.stkReceive({\"type\":\"state\"});"});
+
+	page.setReady(false);
+	CHECK(!page.isReady());
+}
+
+static void neverTouchesThePageOnceClosed()
+{
+	FakePanel panel;
+	PageLink<FakePanel> page;
+	page.attach(&panel);
+	page.setReady(true);
+	CHECK(!page.isClosed());
+
+	page.close();
+	CHECK(page.isClosed() && !page.isReady() && !page.panel());
+	page.send({{"type", "state"}});
+	CHECK(panel.scripts.empty());
+
+	// Nothing that arrives late may open it again: the browser starting up, or the page's "ready".
+	page.attach(&panel);
+	page.setReady(true);
+	page.send({{"type", "state"}});
+	CHECK(!page.isReady() && !page.panel() && panel.scripts.empty());
+}
+
 int main()
 {
+	sendsToAnOpenPage();
+	neverTouchesThePageOnceClosed();
 	normalisesYouTube();
 	normalisesTwitchAndKick();
 	buildsPageUrls();

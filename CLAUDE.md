@@ -38,7 +38,7 @@ Releases are made by hand, one per plugin: bump `version` in its `buildspec.json
 The two plugins have the same shape: a C++ dock that hosts a bundled Svelte page (`dock-ui/`) in an obs-browser panel and talks to it over a `document.title` / `window.stkReceive` bridge. Because projects don't share files, these are duplicated and must be kept in step by hand when one changes:
 
 - Build setup: `cmake/`, `build-aux/`, `buildspec.json` (OBS version and deps), `CMakePresets.json`, `.clang-format`, `.gersemirc`.
-- `src/third-party/browser-panel.hpp` and the bridge pattern (`dock-ui/src/lib/bridge.ts`).
+- `src/third-party/browser-panel.hpp`, `src/page-link.hpp` and the bridge pattern (`dock-ui/src/lib/bridge.ts`).
 - `dock-ui/` tooling (`package.json`, Vite config with its CSP and single-file build, bundled fonts).
 - The test setup: the `CHECK` harness in `tests/plugin-tests.cpp`, the test target at the end of `CMakeLists.txt`, and `dock-ui/tests/bridge.test.ts`.
 

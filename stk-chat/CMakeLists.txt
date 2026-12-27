@@ -41,6 +41,7 @@ target_sources(
     src/chat-dock.cpp
     src/chat-dock.hpp
     src/chat-platforms.hpp
+    src/page-link.hpp
     src/settings-file.cpp
     src/settings-file.hpp
     src/settings-store.cpp

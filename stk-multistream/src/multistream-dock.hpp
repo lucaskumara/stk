@@ -10,6 +10,7 @@
 #include "destination-config.hpp"
 #include "extra-streams.hpp"
 #include "main-service.hpp"
+#include "page-link.hpp"
 
 class QCefWidget;
 class QTimer;
@@ -44,8 +45,9 @@ private:
 
 	static void frontendCallback(enum obs_frontend_event event, void *data);
 
+	void onObsExit();
+
 	bool createPage();
-	void sendToPage(const QJsonObject &message);
 	void pushState();
 	// Returns a user-facing problem, or an empty string when the command was carried out.
 	QString handleCommand(const QJsonObject &command);
@@ -63,10 +65,8 @@ private:
 	void setMainState(ExtraStreams::State state);
 
 	std::vector<Row> rows_;
-	QCefWidget *page_ = nullptr;
+	PageLink<QCefWidget> page_;
 	QString pageFile_;
-	// The page has said it is ready for state; before that, scripts may run before stkReceive exists.
-	bool pageReady_ = false;
 	ExtraStreams streams_;
 	MainService main_;
 	bool streamingActive_ = false;
