@@ -1,7 +1,9 @@
+import { drawnBadge } from './drawn-badge.ts';
 import type { Badge } from './messages.ts';
 
 // Kick sends its role badges without an image, so these are drawn here with the symbol and color Kick uses
 // for each. Keyed by the badge's `type`, on a 20 by 20 canvas.
+const CANVAS_SIZE = 20;
 const DARK = '#111';
 const ICONS: Record<string, string> = {
   broadcaster:
@@ -29,7 +31,5 @@ const ICONS: Record<string, string> = {
 
 /** A role Kick has added since is left as its label. */
 export function kickRoleBadge(type: string, label: string): Badge {
-  if (!Object.hasOwn(ICONS, type)) return { label };
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="64" height="64">${ICONS[type]}</svg>`;
-  return { label, url: `data:image/svg+xml,${encodeURIComponent(svg)}` };
+  return Object.hasOwn(ICONS, type) ? drawnBadge(label, ICONS[type], CANVAS_SIZE) : { label };
 }

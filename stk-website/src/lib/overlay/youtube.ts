@@ -1,4 +1,5 @@
 import type { Badge, ChatEvent } from './messages.ts';
+import { MEMBER, MODERATOR, VERIFIED } from './youtube-badges.ts';
 
 // YouTube chat comes from its official Data API, the only way it lets another site read it. The API needs
 // a key, so the calls go through the site's own server (worker/), which adds it.
@@ -94,13 +95,12 @@ export async function* streamChat(liveChatId: string, pageToken: string): AsyncG
 }
 
 function toBadges(author: any): Badge[] {
-  const roles: [boolean, string][] = [
-    [author.isChatOwner, 'Owner'],
-    [author.isChatModerator, 'Mod'],
-    [author.isChatSponsor, 'Member'],
-    [author.isVerified, 'Verified'],
+  const roles: [boolean, Badge][] = [
+    [author.isChatModerator, MODERATOR],
+    [author.isChatSponsor, MEMBER],
+    [author.isVerified, VERIFIED],
   ];
-  return roles.filter(([hasRole]) => hasRole).map(([, label]) => ({ label }));
+  return roles.filter(([hasRole]) => hasRole).map(([, badge]) => badge);
 }
 
 export function parseYouTube({ id, snippet, authorDetails }: any): ChatEvent | null {
@@ -115,6 +115,7 @@ export function parseYouTube({ id, snippet, authorDetails }: any): ChatEvent | n
           user: String(authorDetails.channelId),
           name: String(authorDetails.displayName).replace(/^@/, ''),
           color: '',
+          isHighlighted: Boolean(authorDetails.isChatOwner),
           badges: toBadges(authorDetails),
           parts: [{ text: String(snippet.displayMessage ?? '') }],
         },

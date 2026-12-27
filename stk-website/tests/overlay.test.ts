@@ -166,16 +166,51 @@ test('a JSON array is split into objects however its chunks fall', () => {
 const youtubeText = (id: string, text: string) => ({
   id,
   snippet: { type: 'textMessageEvent', displayMessage: text },
-  authorDetails: { channelId: 'UCa', displayName: '@Ann', isChatModerator: true },
+  authorDetails: { channelId: 'UCa', displayName: '@Ann' },
 });
 
 test('YouTube items become messages and removals', () => {
   const event = parseYouTube(youtubeText('m1', 'hi')) as { message: ChatMessage };
-  assert.deepEqual([event.message.user, event.message.name, event.message.badges, event.message.parts], ['UCa', 'Ann', [{ label: 'Mod' }], [{ text: 'hi' }]]);
+  assert.deepEqual([event.message.user, event.message.name, event.message.badges, event.message.parts], ['UCa', 'Ann', [], [{ text: 'hi' }]]);
   assert.deepEqual(parseYouTube({ id: 'm1', snippet: { type: 'tombstone' } }), { type: 'deleteMessage', platform: 'youtube', id: 'm1' });
   const ban = { type: 'userBannedEvent', userBannedDetails: { bannedUserDetails: { channelId: 'UCa' } } };
   assert.deepEqual(parseYouTube({ id: 'b', snippet: ban }), { type: 'deleteUser', platform: 'youtube', user: 'UCa' });
   assert.equal(parseYouTube({ id: 'p', snippet: { type: 'pollEvent' } }), null);
+});
+
+/** The message from an author with these of the API's role flags. The API sends the others as false. */
+function youtubeMessageFrom(...roles: string[]): ChatMessage {
+  const flags = Object.fromEntries(['isVerified', 'isChatOwner', 'isChatSponsor', 'isChatModerator'].map((flag) => [flag, roles.includes(flag)]));
+  const item = youtubeText('m', 'hi');
+  return (parseYouTube({ ...item, authorDetails: { ...item.authorDetails, ...flags } }) as { message: ChatMessage }).message;
+}
+
+test('each YouTube role is drawn as its own badge, never left as text', () => {
+  const labels = { isChatModerator: 'Moderator', isChatSponsor: 'Member', isVerified: 'Verified' };
+  const images = Object.entries(labels).map(([role, label]) => {
+    const { badges, isHighlighted } = youtubeMessageFrom(role);
+    assert.deepEqual(badges.map((badge) => badge.label), [label]);
+    assert.match(badges[0].url ?? '', /^data:image\/svg\+xml,/, label);
+    assert.ok(!isHighlighted, label);
+    return badges[0].url;
+  });
+  assert.equal(new Set(images).size, images.length);
+
+  assert.deepEqual(youtubeMessageFrom().badges, []);
+  assert.deepEqual(youtubeMessageFrom(...Object.keys(labels)).badges.map((badge) => badge.label), Object.values(labels));
+});
+
+test("a YouTube channel's owner has a highlighted name instead of a badge, as on YouTube", () => {
+  const owner = youtubeMessageFrom('isChatOwner', 'isVerified');
+  assert.equal(owner.isHighlighted, true);
+  assert.deepEqual(owner.badges.map((badge) => badge.label), ['Verified']);
+});
+
+test('every sample chatter has drawn badges', () => {
+  for (let step = 0; step < 100; step++) {
+    const { name, badges } = sampleMessage(step, () => step / 100);
+    for (const badge of badges) assert.ok(badge.url, `${name}: ${badge.label}`);
+  }
 });
 
 const refusal = (status: number, reason: string) => Response.json({ reason }, { status });

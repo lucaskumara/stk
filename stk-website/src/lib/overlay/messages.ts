@@ -19,6 +19,8 @@ export interface ParsedMessage {
   user: string;
   name: string;
   color: string;
+  /** YouTube marks a channel's owner this way, where the others have a badge. */
+  isHighlighted?: boolean;
   badges: Badge[];
   parts: Part[];
 }

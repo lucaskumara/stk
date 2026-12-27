@@ -36,7 +36,7 @@
         {#each message.badges as badge}
           {#if badge.url}<img class="badge" src={badge.url} alt={badge.label} />{:else}<span class="badge role">{badge.label}</span>{/if}
         {/each}
-        <strong style:color={message.color || null}>{message.name}</strong>:
+        <strong class:highlighted={message.isHighlighted} style:color={message.color || null}>{message.name}</strong>{#if !message.isHighlighted}:{/if}
         {#each message.parts as part}
           {#if 'url' in part}<img src={part.url} alt={part.emote} />{:else}{part.text}{/if}
         {/each}
@@ -69,5 +69,6 @@
   .platform { display: inline-block; vertical-align: -0.15em; margin-right: 0.3em; line-height: 0; }
   img { height: 1.4em; vertical-align: middle; }
   img.badge { height: 1em; vertical-align: -0.12em; margin-right: 0.25em; }
+  .highlighted { padding: 0 0.3em; border-radius: 1em; background: #f1f1f1; color: #0f0f0f; text-shadow: none; }
   .role { margin-right: 0.3em; padding: 0 0.3em; border: 1px solid currentColor; border-radius: 3px; font-size: 0.65em; text-transform: uppercase; }
 </style>

@@ -1,5 +1,6 @@
 import { kickRoleBadge } from './kick-badges.ts';
 import { twitchBadge } from './twitch.ts';
+import { MEMBER } from './youtube-badges.ts';
 import type { Badge, ParsedMessage, Platform } from './messages.ts';
 
 const MOD = twitchBadge('moderator');
@@ -14,7 +15,7 @@ const CHATTERS: [name: string, platform: Platform, color: string, badges?: Badge
   ['tofu', 'kick', '#ffd166'],
   ['RubberDuck', 'twitch', '#e879f9'],
   ['sleepyjay', 'kick', '#ff6b6b'],
-  ['Juniper', 'youtube', '', [{ label: 'Member' }]],
+  ['Juniper', 'youtube', '', [MEMBER]],
   ['marcoplays', 'youtube', ''],
   ['CrateDigger', 'twitch', '#2dd4bf', [SUB]],
   ['Nightbot', 'twitch', '#8b8b8b', [MOD]],
