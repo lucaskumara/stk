@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `stk` is a monorepo. Each project keeps to its own folder and does not reach into another's.
 
+Before writing or changing any code here (C++, TypeScript or Svelte), invoke the `clean-code` skill and follow it. Do not skip it for small changes.
+
 - `stk-multistream/`: OBS Studio plugin (C++/Qt). Read `stk-multistream/CLAUDE.md` before working on it.
 - `stk-chat/`: OBS Studio plugin (C++/Qt) showing platform chats in a dock. Read `stk-chat/CLAUDE.md` before working on it.
 - `stk-website/`: the download website (static Svelte + Vite page). Read `stk-website/CLAUDE.md` before working on it.
@@ -23,6 +25,7 @@ npm run build
 ```
 
 Tests:
+- Every change ships with tests for the behaviour it adds or fixes, written in the same change. A bug fix starts with a test that fails first. Put the logic in a form that can be tested (Qt-only headers in C++, plain functions in `src/lib/` for the web) instead of leaving it inside OBS-bound or component code. Run the suites before calling work done, and if some part can't be tested without OBS, say so in the summary instead of staying quiet.
 - Each plugin's C++ checks are one Qt-only program, `tests/plugin-tests.cpp`, built with the plugin and needing no OBS. To rebuild and run only it: `cmake --build build_x64 --config RelWithDebInfo --target stk-multistream-tests`, then `build_x64/RelWithDebInfo/stk-multistream-tests.exe` (`stk-chat-tests` for chat). It prints each failed check with its line. Logic it tests has to live in headers that need only Qt, not OBS.
 - Web tests are `tests/*.test.ts`, run by Node's built-in test runner straight from TypeScript, with no extra packages. This needs Node 22.18 or newer. One file: `node --test tests/bridge.test.ts`; one test: add `--test-name-pattern "<name>"`. The tests sit outside `src/`, so `npm run check` doesn't type-check them.
 
