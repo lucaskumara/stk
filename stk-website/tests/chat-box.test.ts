@@ -20,7 +20,7 @@ before(async () => {
 });
 after(() => vite.close());
 
-async function renderYouTubeChat(roles: object): Promise<string> {
+async function renderYouTubeChat(roles: object, query = ''): Promise<string> {
   const event = parseYouTube({
     id: 'm',
     snippet: { type: 'textMessageEvent', displayMessage: 'hi' },
@@ -30,13 +30,20 @@ async function renderYouTubeChat(roles: object): Promise<string> {
   const messages = [{ ...event.message, channel: '@ann', at: Date.now() }];
   const { render } = await vite.ssrLoadModule('svelte/server');
   const { default: ChatBox } = await vite.ssrLoadModule('/src/overlays/ChatBox.svelte');
-  return render(ChatBox, { props: { messages, config: parseConfig('') } }).body;
+  return render(ChatBox, { props: { messages, config: parseConfig(query) } }).body;
 }
 
 test('YouTube badges reach the overlay as images', async () => {
-  const chat = await renderYouTubeChat({ isChatModerator: true, isChatSponsor: true, isVerified: true });
+  const chat = await renderYouTubeChat({ isChatModerator: true, isChatSponsor: true, isVerified: true }, 'badges=on');
   const badges = [...chat.matchAll(/<img class="badge[^>]*src="data:image\/svg\+xml,[^"]+"[^>]*alt="(\w+)"/g)];
   assert.deepEqual(badges.map(([, label]) => label), ['Moderator', 'Member', 'Verified']);
+});
+
+test('badges are hidden unless turned on, leaving the platform icon and the name', async () => {
+  const chat = await renderYouTubeChat({ isChatModerator: true });
+  assert.doesNotMatch(chat, /class="badge/);
+  assert.match(chat, /class="platform/);
+  assert.match(chat, />Ann</);
 });
 
 test("the owner's highlighted name has no colon after it, as on YouTube", async () => {

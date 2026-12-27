@@ -26,6 +26,7 @@ export interface OverlayConfig {
   fadeSeconds: number;
   hideBots: boolean;
   showIcons: boolean;
+  showBadges: boolean;
   showTime: boolean;
 }
 
@@ -100,8 +101,14 @@ export function parseConfig(query: string): OverlayConfig {
     fadeSeconds: clamp(params.get('fade'), FADE_SECONDS),
     hideBots: params.get('bots') === 'hide',
     showIcons: params.get('icons') !== 'off',
+    showBadges: params.get('badges') === 'on',
     showTime: params.get('time') === 'on',
   };
+}
+
+/** Every setting back to its default, with the channels kept. */
+export function resetSettings({ channels }: OverlayConfig): OverlayConfig {
+  return { ...parseConfig(''), channels };
 }
 
 export function toQuery(config: OverlayConfig): string {
@@ -118,6 +125,7 @@ export function toQuery(config: OverlayConfig): string {
   params.set('fade', String(config.fadeSeconds));
   if (config.hideBots) params.set('bots', 'hide');
   if (!config.showIcons) params.set('icons', 'off');
+  if (config.showBadges) params.set('badges', 'on');
   if (config.showTime) params.set('time', 'on');
   return params.toString();
 }

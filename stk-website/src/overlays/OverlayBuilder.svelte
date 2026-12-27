@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FADE_PRESETS, FONTS, FONT_SIZE, HEIGHT, WIDTH, draggedSize, parseConfig, toQuery, type OverlayConfig } from '../lib/overlay/config';
+  import { FADE_PRESETS, FONTS, FONT_SIZE, HEIGHT, WIDTH, draggedSize, parseConfig, resetSettings, toQuery, type OverlayConfig } from '../lib/overlay/config';
   import { connectChannels } from '../lib/overlay/connect';
   import { applyEvent, type ChatMessage } from '../lib/overlay/messages';
   import { CHAT_SPEEDS, sampleDelayMs, sampleMessage } from '../lib/overlay/samples';
@@ -9,6 +9,7 @@
   import ChatBox from './ChatBox.svelte';
 
   const PREVIEW_MAX_HEIGHT = 640;
+  const DEFAULT_PICKED_BACKGROUND = '#141415';
 
   let draft = $state<OverlayConfig>(parseConfig(''));
   // Round-tripping the draft clamps half-typed numbers exactly as the overlay will.
@@ -17,7 +18,7 @@
   const link = $derived(hasChannel ? new URL(`chat/?${toQuery(config)}`, location.href).href : '');
 
   // Kept apart from the draft, so unticking Transparent brings the color back.
-  let pickedBackground = $state('#141415');
+  let pickedBackground = $state(DEFAULT_PICKED_BACKGROUND);
 
   let paneWidth = $state(0);
   const scale = $derived(Math.min(1, paneWidth / config.width, PREVIEW_MAX_HEIGHT / config.height));
@@ -88,6 +89,11 @@
     } catch {
       copyStatus = "Couldn't copy. Select the link and copy it by hand.";
     }
+  }
+
+  function reset() {
+    draft = resetSettings(draft);
+    pickedBackground = DEFAULT_PICKED_BACKGROUND;
   }
 
   function stepFontSize(direction: 1 | -1) {
@@ -186,6 +192,7 @@
 
       <h2>Messages</h2>
       <label class="check"><input type="checkbox" bind:checked={draft.showIcons} /> Show platform icon</label>
+      <label class="check"><input type="checkbox" bind:checked={draft.showBadges} /> Show chat badges</label>
       <label class="check"><input type="checkbox" bind:checked={draft.showTime} /> Show timestamp</label>
       <label class="check"><input type="checkbox" bind:checked={draft.hideBots} /> Hide bot messages</label>
 
@@ -195,7 +202,9 @@
         <button type="button" onclick={copy} disabled={!link}>Copy link</button>
       </div>
       <p role="status">{copyStatus}</p>
-      <p class="intro">In OBS, add a Browser source, paste the link as its URL, and set its width to {config.width} and height to {config.height}.</p>
+      <p class="intro">Paste it into an OBS Browser source, sized {config.width} × {config.height}.</p>
+
+      <button type="button" class="reset" title="Keeps your channels" onclick={reset}>Reset settings</button>
     </section>
   </div>
 </main>
@@ -244,6 +253,9 @@
   .stepper button { width: 44px; font-size: 20px; }
   .stepper output { flex: 1; text-align: center; font: 400 13px var(--mono); }
   .background, .background .check { display: flex; align-items: center; gap: 8px; }
+  /* Quieter than Copy link, even while that is disabled. */
+  main .reset { margin-top: 16px; background: none; border: 1px solid var(--line); color: var(--muted); }
+  main .reset:hover { border-color: var(--muted); color: var(--text); }
   .link { display: flex; gap: 8px; }
   .link input { flex: 1; font: 400 13px var(--mono); }
 

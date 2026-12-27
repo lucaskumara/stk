@@ -33,9 +33,11 @@
         {#if config.showIcons}
           <span class="platform"><PlatformIcon platform={message.platform} size="1em" label={message.platform} /></span>
         {/if}
-        {#each message.badges as badge}
-          {#if badge.url}<img class="badge" src={badge.url} alt={badge.label} />{:else}<span class="badge role">{badge.label}</span>{/if}
-        {/each}
+        {#if config.showBadges}
+          {#each message.badges as badge}
+            {#if badge.url}<img class="badge" src={badge.url} alt={badge.label} />{:else}<span class="badge role">{badge.label}</span>{/if}
+          {/each}
+        {/if}
         <strong class:highlighted={message.isHighlighted} style:color={message.color || null}>{message.name}</strong>{#if !message.isHighlighted}:{/if}
         {#each message.parts as part}
           {#if 'url' in part}<img src={part.url} alt={part.emote} />{:else}{part.text}{/if}

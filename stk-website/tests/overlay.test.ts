@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FADE_PRESETS, draggedSize, normaliseChannel, parseConfig, toQuery, type OverlayConfig } from '../src/lib/overlay/config.ts';
+import { FADE_PRESETS, draggedSize, normaliseChannel, parseConfig, resetSettings, toQuery, type OverlayConfig } from '../src/lib/overlay/config.ts';
 import { applyEvent, visibleMessages, MAX_MESSAGES, type ChatMessage } from '../src/lib/overlay/messages.ts';
 import { isReconnect, parseTwitch } from '../src/lib/overlay/twitch.ts';
 import { findChannel } from '../src/lib/overlay/lookup.ts';
@@ -23,15 +23,21 @@ test('channels come from names or links, anything else is refused', () => {
 test('a config survives the link, and bad values fall back or clamp', () => {
   const config: OverlayConfig = {
     channels: { twitch: ['abc', 'def'], youtube: ['@some.one', 'UCLA_DiR1FfKNvjuUpBHmylQ'], kick: [] }, width: 500, height: 300, fontSize: 30, font: 'georgia', direction: 'down',
-    background: '#102030', fadeSeconds: 0, hideBots: true, showIcons: false, showTime: true,
+    background: '#102030', fadeSeconds: 0, hideBots: true, showIcons: false, showBadges: true, showTime: true,
   };
   assert.deepEqual(parseConfig(toQuery(config)), config);
 
   const junk = parseConfig('?twitch=%23x,abc,abc&size=9999&w=1&font=constructor&bg=red&dir=sideways');
   assert.deepEqual(
-    [junk.channels.twitch, junk.fontSize, junk.width, junk.height, junk.font, junk.background, junk.direction, junk.fadeSeconds, junk.showIcons],
-    [['abc'], 36, 200, 600, 'instrument', '', 'up', 30, true],
+    [junk.channels.twitch, junk.fontSize, junk.width, junk.height, junk.font, junk.background, junk.direction, junk.fadeSeconds, junk.showIcons, junk.showBadges],
+    [['abc'], 36, 200, 600, 'instrument', '', 'up', 30, true, false],
   );
+});
+
+test('resetting puts every setting back to its default but keeps the channels', () => {
+  const channels = 'twitch=abc,def&youtube=@some.one&kick=ghi';
+  const changed = parseConfig(`${channels}&w=500&h=300&size=30&font=georgia&dir=down&bg=%23102030&fade=0&bots=hide&icons=off&badges=on&time=on`);
+  assert.deepEqual(resetSettings(changed), parseConfig(channels));
 });
 
 test('preset hide times survive the link, and so do times from older links', () => {
