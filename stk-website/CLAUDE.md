@@ -17,7 +17,7 @@ npm test        # tests/*.test.ts with Node's test runner
 npm run build   # static site in dist/ (git-ignored)
 ```
 
-`tests/plugins.test.ts` checks how `plugins.ts` picks each download, with a module hook standing in for `virtual:releases`. Pushing to main with changes under `stk-website/`, or publishing a release, runs `.github/workflows/web.yml` at the repo root, which type-checks, tests and builds, then `wrangler deploy` publishes `dist/` and the Worker to Cloudflare (`wrangler.jsonc`). The site is https://stk.streamtoolkit.workers.dev/; the YouTube key only accepts that address, so change both the key's restriction in Google Cloud and `SITE` in `worker/youtube.ts` if it moves. Deploying needs the repo secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `YOUTUBE_API_KEY`. Stay on Cloudflare's free plan: the pages are unlimited, the Worker gets 100,000 requests a day.
+`tests/plugins.test.ts` checks how `plugins.ts` picks each download, with a module hook standing in for `virtual:releases`. Pushing to main with changes under `stk-website/`, or publishing a release, runs `.github/workflows/web.yml` at the repo root, which type-checks, tests and builds, then `wrangler deploy` publishes `dist/` and the Worker to Cloudflare (`wrangler.jsonc`). The site is https://stk.lucaskumara.workers.dev/; the YouTube key only accepts that address, so change both the key's restriction in Google Cloud and `SITE` in `worker/youtube.ts` if it moves. Deploying needs the repo secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `YOUTUBE_API_KEY`. Stay on Cloudflare's free plan: the pages are unlimited, the Worker gets 100,000 requests a day.
 
 ## Layout
 

@@ -3,7 +3,7 @@
 
 const API = 'https://youtube.googleapis.com/youtube/v3';
 // The key is locked to the site's address in Google Cloud, so calls have to name it, even in dev.
-const SITE = 'https://stk.streamtoolkit.workers.dev/';
+const SITE = 'https://stk.lucaskumara.workers.dev/';
 
 export interface YouTubeChannel {
   id: string;

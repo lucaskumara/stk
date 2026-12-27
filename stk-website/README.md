@@ -29,4 +29,4 @@ This writes the site to `dist/`.
 
 ## Deploy
 
-Pushing to `main` with changes under `stk-website/`, or publishing a release, publishes the site to Cloudflare at https://stk.streamtoolkit.workers.dev/ (`.github/workflows/web.yml`). It can also be run by hand from the repo's Actions tab.
+Pushing to `main` with changes under `stk-website/`, or publishing a release, publishes the site to Cloudflare at https://stk.lucaskumara.workers.dev/ (`.github/workflows/web.yml`). It can also be run by hand from the repo's Actions tab.

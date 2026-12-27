@@ -19,7 +19,7 @@ function mockYouTube(t: TestContext, answers: Record<string, () => Response>) {
   t.mock.method(globalThis, 'fetch', async (address: string, init: RequestInit) => {
     const url = new URL(address);
     assert.equal(url.host, 'youtube.googleapis.com');
-    assert.deepEqual(init.headers, { 'x-goog-api-key': 'KEY', referer: 'https://stk.streamtoolkit.workers.dev/' });
+    assert.deepEqual(init.headers, { 'x-goog-api-key': 'KEY', referer: 'https://stk.lucaskumara.workers.dev/' });
     calls.push(url.pathname.replace('/youtube/v3/', '') + url.search);
     return answers[url.pathname.split('/').at(-1)!]();
   });
