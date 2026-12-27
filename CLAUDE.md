@@ -8,7 +8,7 @@ Before writing or changing any code here (C++, TypeScript or Svelte), invoke the
 
 - `stk-multistream/`: OBS Studio plugin (C++/Qt). Read `stk-multistream/CLAUDE.md` before working on it.
 - `stk-chat/`: OBS Studio plugin (C++/Qt) showing platform chats in a dock. Read `stk-chat/CLAUDE.md` before working on it.
-- `stk-website/`: the download website (static Svelte + Vite page). Read `stk-website/CLAUDE.md` before working on it.
+- `stk-website/`: the website, https://stk.lucaskumara.workers.dev/ (static Svelte + Vite pages: plugin downloads and a chat overlay maker, plus a small Cloudflare Worker). Read `stk-website/CLAUDE.md` before working on it.
 
 Each project is built on its own: run its commands from inside its folder. There is no root build.
 
@@ -29,9 +29,9 @@ Tests:
 - Each plugin's C++ checks are one Qt-only program, `tests/plugin-tests.cpp`, built with the plugin and needing no OBS. To rebuild and run only it: `cmake --build build_x64 --config RelWithDebInfo --target stk-multistream-tests`, then `build_x64/RelWithDebInfo/stk-multistream-tests.exe` (`stk-chat-tests` for chat). It prints each failed check with its line. Logic it tests has to live in headers that need only Qt, not OBS.
 - Web tests are `tests/*.test.ts`, run by Node's built-in test runner straight from TypeScript, with no extra packages. This needs Node 22.18 or newer. One file: `node --test tests/bridge.test.ts`; one test: add `--test-name-pattern "<name>"`. The tests sit outside `src/`, so `npm run check` doesn't type-check them.
 
-CI: `.github/workflows/web.yml` is the only workflow (workflows have to live at the repo root). It checks, tests, builds and publishes `stk-website` to GitHub Pages: on pushes to main that touch `stk-website/` or the workflow, and again from main whenever a release is published, because the download links come from the releases. The plugins' tests run only locally.
+CI: `.github/workflows/web.yml` is the only workflow (workflows have to live at the repo root). It checks, tests, builds and publishes `stk-website` to Cloudflare: on pushes to main that touch `stk-website/` or the workflow, and again from main whenever a release is published, because the download links come from the releases. The plugins' tests run only locally.
 
-Release tags are prefixed per project (`multistream-v1.2.3`, `chat-v0.1.0`); the website finds each plugin's newest release by that prefix.
+Releases are made by hand, one per plugin: bump `version` in its `buildspec.json`, build, run its tests, push to main, then zip the plugin's folder from `build_x64/rundir/RelWithDebInfo/` without the `.pdb` as `<project>-<version>-windows-x64.zip` and attach it to a GitHub release. Release tags are prefixed per project (`multistream-v1.2.3`, `chat-v0.1.0`); the website finds each plugin's newest release by that prefix.
 
 ## Shared by both plugins, but not shared files
 
