@@ -42,6 +42,8 @@ The two plugins have the same shape: a C++ dock that hosts a bundled Svelte page
 - `dock-ui/` tooling (`package.json`, Vite config with its CSP and single-file build, bundled fonts).
 - The test setup: the `CHECK` harness in `tests/plugin-tests.cpp`, the test target at the end of `CMakeLists.txt`, and `dock-ui/tests/bridge.test.ts`.
 
+The four headers above, `CMakePresets.json`, `.clang-format`, `.gersemirc`, `cmake/` and `build-aux/` are byte-identical (bar the generated `.CMakeBuildNumber`), so copy those across whole. `bridge.ts`, its test and `vite.config.ts` differ per plugin, so carry changes over by hand.
+
 Each project's `.gitignore` is an allowlist: a new top-level file or folder in a project must be added to it, or git silently ignores it. The root `.gitignore` only covers OS junk, `.env` and `node_modules/`.
 
 ## OBS plugin reference
@@ -54,4 +56,6 @@ The OBS plugin docs (https://docs.obsproject.com/plugins) are the reference for 
 
 ## Design
 
-Both docks and the website follow the STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo).
+Both docks and the website follow the STK Plugins design system (https://claude.ai/artifact/HvLeiEV9bcg6fmEgpDNbAo). Every screen in all its states is on the STK UI overview canvas (https://claude.ai/artifact/1fVLEAJyonA3ZxabUqjynq), which is newer than the per-dock canvases the plugins' own CLAUDE.md files link to.
+
+The website matches both. The docks don't yet: the design system's "Not in the code yet" section lists what is left, so a difference there is unfinished work, not a mistake in the design. When a UI change goes in, update the canvas, the design system and that list with it.
