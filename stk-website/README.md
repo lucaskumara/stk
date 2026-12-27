@@ -1,6 +1,6 @@
 # STK Web
 
-The STK download page: one static page linking to each plugin's latest Windows release.
+The STK site: a static download page linking to each plugin's latest Windows release, and a chat overlay maker at `/overlays/`.
 
 ## Develop
 
@@ -12,6 +12,8 @@ npm run dev
 ```
 
 The dev server runs at http://localhost:5180. `npm run check` type-checks.
+
+YouTube chat also needs the server code: put `YOUTUBE_API_KEY=<key>` in `.env` and run `npm run dev:server` in a second terminal.
 
 ## Release a plugin
 
@@ -27,4 +29,4 @@ This writes the site to `dist/`.
 
 ## Deploy
 
-Pushing to `main` with changes under `stk-website/`, or publishing a release, publishes the site to GitHub Pages at https://lucaskumara.github.io/stk/ (`.github/workflows/web.yml`). It can also be run by hand from the repo's Actions tab.
+Pushing to `main` with changes under `stk-website/`, or publishing a release, publishes the site to Cloudflare at https://stk.streamtoolkit.workers.dev/ (`.github/workflows/web.yml`). It can also be run by hand from the repo's Actions tab.

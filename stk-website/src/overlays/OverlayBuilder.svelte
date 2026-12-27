@@ -1,0 +1,220 @@
+<script lang="ts">
+  import { FADE_SECONDS, FONTS, FONT_SIZE, HEIGHT, WIDTH, parseConfig, toQuery, type OverlayConfig } from '../lib/overlay/config';
+  import { connectChannels } from '../lib/overlay/connect';
+  import { applyEvent, type ChatMessage } from '../lib/overlay/messages';
+  import { CHAT_SPEEDS, sampleDelayMs, sampleMessage } from '../lib/overlay/samples';
+  import SiteHeader from '../lib/SiteHeader.svelte';
+  import SiteFooter from '../lib/SiteFooter.svelte';
+  import ChannelList from './ChannelList.svelte';
+  import ChatBox from './ChatBox.svelte';
+
+  const PREVIEW_MAX_HEIGHT = 640;
+
+  let draft = $state<OverlayConfig>(parseConfig(''));
+  // Round-tripping the draft clamps half-typed numbers exactly as the overlay will.
+  const config = $derived(parseConfig(toQuery(draft)));
+  const hasChannel = $derived(Object.values(config.channels).some((names) => names.length > 0));
+  const link = $derived(hasChannel ? new URL(`chat/?${toQuery(config)}`, location.href).href : '');
+
+  let paneWidth = $state(0);
+  const scale = $derived(Math.min(1, paneWidth / config.width, PREVIEW_MAX_HEIGHT / config.height));
+
+  let wantsLive = $state(false);
+  const showsLive = $derived(wantsLive && hasChannel);
+  let visibility = $state<DocumentVisibilityState>('visible');
+  // Live YouTube chat spends the quota every overlay shares, so it pauses while nobody can see it.
+  const isLive = $derived(showsLive && visibility === 'visible');
+  let liveMessages = $state.raw<ChatMessage[]>([]);
+  let liveProblem = $state('');
+  // As text, so only a change of channels reconnects, not one of appearance.
+  const channelsJson = $derived(JSON.stringify(config.channels));
+  $effect(() => {
+    if (!isLive) return;
+    const connection = new AbortController();
+    liveMessages = [];
+    liveProblem = '';
+    connectChannels(JSON.parse(channelsJson), {
+      receive: (event, channel) => (liveMessages = applyEvent(liveMessages, event, channel)),
+      report: (problem) => (liveProblem = problem),
+      signal: connection.signal,
+    });
+    return () => connection.abort();
+  });
+
+  let samples = $state.raw<ChatMessage[]>([]);
+  // Only steers the preview, so it isn't part of the link.
+  let speed = $state(1);
+  // Outside the effect, so a restart for a new speed doesn't reuse message ids.
+  let count = 0;
+  $effect(() => {
+    if (showsLive) return;
+    const pace = CHAT_SPEEDS[speed];
+    let timer: ReturnType<typeof setTimeout>;
+    function chatter() {
+      samples = applyEvent(samples, { type: 'message', message: sampleMessage(count++) }, 'preview');
+      timer = setTimeout(chatter, sampleDelayMs(pace));
+    }
+    // Started from a timer, so the effect doesn't track the messages.
+    timer = setTimeout(chatter);
+    return () => clearTimeout(timer);
+  });
+
+  let copyStatus = $state('');
+  // A changed link makes an earlier "Copied" untrue.
+  $effect(() => {
+    link;
+    copyStatus = '';
+  });
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      copyStatus = 'Copied';
+    } catch {
+      copyStatus = "Couldn't copy. Select the link and copy it by hand.";
+    }
+  }
+
+  function stepFontSize(direction: 1 | -1) {
+    const next = draft.fontSize + direction * FONT_SIZE.step;
+    draft.fontSize = Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, next));
+  }
+</script>
+
+<svelte:document bind:visibilityState={visibility} />
+
+<SiteHeader home="../" />
+
+<main class="column">
+  <h1>Chat overlay</h1>
+  <p class="intro">Show your Twitch, YouTube and Kick chat on stream. Set it up, then add the link to OBS.</p>
+
+  <div class="builder">
+    <section class="preview" aria-label="Preview" bind:clientWidth={paneWidth}>
+      <div class="frame" style:width="{config.width * scale}px" style:height="{config.height * scale}px">
+        <div class="scaled" style:transform="scale({scale})">
+          <ChatBox messages={showsLive ? liveMessages : samples} {config} />
+        </div>
+      </div>
+      <p class="intro">{config.width} × {config.height}{scale < 1 ? `, shown at ${Math.round(scale * 100)}%` : ''}</p>
+      <div class="controls">
+        <div class="source" role="group" aria-label="Preview chat">
+          <button type="button" aria-pressed={!showsLive} onclick={() => (wantsLive = false)}>Sample</button>
+          <button type="button" aria-pressed={showsLive} onclick={() => (wantsLive = true)} disabled={!hasChannel} title={hasChannel ? null : 'Add a channel first'}>Live</button>
+        </div>
+        {#if !showsLive}
+          <input type="range" bind:value={speed} min="0" max={CHAT_SPEEDS.length - 1} step="1" list="chat-speeds" aria-label="Sample chat speed" aria-valuetext={CHAT_SPEEDS[speed].label} title="Chat speed: {CHAT_SPEEDS[speed].label}" />
+          <datalist id="chat-speeds">
+            {#each CHAT_SPEEDS as _, notch}<option value={notch}></option>{/each}
+          </datalist>
+        {/if}
+      </div>
+      {#if showsLive && liveProblem}<p role="alert">{liveProblem}</p>{/if}
+    </section>
+
+    <section aria-label="Options">
+      <h2>Channels</h2>
+      <ChannelList bind:channels={draft.channels} />
+
+      <h2>Appearance</h2>
+      <div class="fields">
+        <label>Width <input type="number" bind:value={draft.width} min={WIDTH.min} max={WIDTH.max} /></label>
+        <label>Height <input type="number" bind:value={draft.height} min={HEIGHT.min} max={HEIGHT.max} /></label>
+
+        <div class="field" role="group" aria-label="Text size">
+          Text size
+          <div class="stepper">
+            <button type="button" aria-label="Smaller text" onclick={() => stepFontSize(-1)} disabled={draft.fontSize <= FONT_SIZE.min}>−</button>
+            <output>{draft.fontSize}px</output>
+            <button type="button" aria-label="Larger text" onclick={() => stepFontSize(1)} disabled={draft.fontSize >= FONT_SIZE.max}>+</button>
+          </div>
+        </div>
+        <label>
+          Font
+          <select bind:value={draft.font}>
+            {#each Object.entries(FONTS) as [key, font]}<option value={key}>{font.label}</option>{/each}
+          </select>
+        </label>
+
+        <label>
+          Messages move
+          <select bind:value={draft.direction}>
+            <option value="up">Upward</option>
+            <option value="down">Downward</option>
+          </select>
+        </label>
+        <div class="field">
+          Background
+          <label class="check">
+            <input type="checkbox" checked={!draft.background} onchange={(event) => (draft.background = event.currentTarget.checked ? '' : '#141415')} />
+            See-through
+          </label>
+          {#if draft.background}<input type="color" bind:value={draft.background} aria-label="Background color" />{/if}
+        </div>
+
+        <label class="wide">
+          Hide messages after: {draft.fadeSeconds ? `${draft.fadeSeconds}s` : 'never'}
+          <input type="range" bind:value={draft.fadeSeconds} min={FADE_SECONDS.min} max={FADE_SECONDS.max} step={FADE_SECONDS.step} />
+        </label>
+      </div>
+
+      <h2>Messages</h2>
+      <label class="check"><input type="checkbox" bind:checked={draft.showIcons} /> Show platform icon</label>
+      <label class="check"><input type="checkbox" bind:checked={draft.showTime} /> Show timestamp</label>
+      <label class="check"><input type="checkbox" bind:checked={draft.hideBots} /> Hide bot messages</label>
+
+      <h2>Your link</h2>
+      <div class="link">
+        <input readonly value={link} placeholder="Add a channel to get a link" aria-label="Overlay link" onfocus={(event) => event.currentTarget.select()} />
+        <button type="button" onclick={copy} disabled={!link}>Copy link</button>
+      </div>
+      <p role="status">{copyStatus}</p>
+      <p class="intro">In OBS, add a Browser source, paste the link as its URL, and set its width to {config.width} and height to {config.height}.</p>
+    </section>
+  </div>
+</main>
+
+<SiteFooter home="../" />
+
+<style>
+  :global(:root) { --column: 1100px; }
+  main { padding-top: 56px; padding-bottom: 96px; }
+  h1 { margin: 0 0 16px; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.01em; }
+  h2 { margin: 32px 0 12px; font-size: 18px; line-height: 26px; font-weight: 600; }
+  h2:first-child { margin-top: 0; }
+  .intro { color: var(--muted); }
+  .builder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 32px; margin-top: 32px; }
+  .preview { align-self: start; position: sticky; top: 16px; }
+  @media (max-width: 800px) {
+    .builder { grid-template-columns: minmax(0, 1fr); }
+    .preview { position: static; }
+  }
+  /* A checkerboard stands for see-through. */
+  .frame { margin: 0 auto; overflow: hidden; outline: 1px solid var(--line); background: repeating-conic-gradient(#222 0 25%, #2c2c2c 0 50%) 0 0 / 24px 24px; }
+  .scaled { transform-origin: top left; }
+  .preview p { margin: 8px 0 0; text-align: center; font: 400 13px var(--mono); }
+
+  .controls { display: flex; align-items: center; justify-content: center; gap: 16px; height: 32px; margin-top: 12px; }
+  .controls input { width: 120px; }
+  .source { display: flex; padding: 2px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
+  .source button { height: 26px; padding: 0 12px; border-radius: 2px; font-size: 13px; }
+  .source button[aria-pressed='false'] { background: none; color: var(--muted); }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  label, .field { display: flex; flex-direction: column; gap: 6px; }
+  .wide { grid-column: 1 / -1; }
+  .check { flex-direction: row; align-items: center; gap: 10px; min-height: 32px; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper button { width: 44px; font-size: 20px; }
+  .stepper output { flex: 1; text-align: center; font: 400 13px var(--mono); }
+  .link { display: flex; gap: 8px; }
+  .link input { flex: 1; font: 400 13px var(--mono); }
+
+  /* Global under <main>, so the channel list's controls match. */
+  main :global(:is(input, select, button)) { height: 44px; min-width: 0; font: inherit; color: var(--text); accent-color: var(--text); }
+  main :global(:is(input:not([type='range'], [type='checkbox']), select)) { padding: 0 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
+  main :global(input[type='color']) { padding: 4px; width: 100%; }
+  main :global(input[type='checkbox']) { width: 18px; height: 18px; margin: 0; }
+  main :global(button) { padding: 0 16px; border: 0; border-radius: 4px; background: var(--text); color: var(--bg); font: 600 14px var(--font); cursor: pointer; }
+  main :global(button:disabled) { opacity: 0.4; cursor: not-allowed; }
+  main :global(:is(input, select, button):focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+</style>

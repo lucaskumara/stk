@@ -45,5 +45,3 @@ export const plugins: Plugin[] = catalogue.map(({ tagPrefix, ...plugin }) => {
       : null,
   };
 });
-
-export const repoUrl = 'https://github.com/lucaskumara/stk';

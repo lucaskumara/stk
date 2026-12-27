@@ -2,8 +2,12 @@
 /*
 
 # Except for default project files
+!/overlays
+!/privacy
+!/terms
 !/src
 !/tests
+!/worker
 !.gitignore
 !CLAUDE.md
 !README.md
@@ -13,3 +17,4 @@
 !svelte.config.js
 !tsconfig.json
 !vite.config.ts
+!wrangler.jsonc

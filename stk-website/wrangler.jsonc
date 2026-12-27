@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stk",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "dist" },
+  "workers_dev": true,
+  // Every version would otherwise get its own public address, sharing the quota.
+  "preview_urls": false,
+  // The privacy policy says STK keeps no logs of visitors.
+  "observability": { "enabled": false },
+  // Set with `npx wrangler secret put YOUTUBE_API_KEY`, and in the git-ignored .env for `npm run dev:server`.
+  "secrets": { "required": ["YOUTUBE_API_KEY"] },
+  "ratelimits": [
+    // About six live YouTube chats at once per visitor: each spends 30 units a minute.
+    { "name": "VISITOR_LIMIT", "namespace_id": "1001", "simple": { "limit": 200, "period": 60 } }
+  ]
+}

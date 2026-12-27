@@ -1,7 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-
-const REPO = 'lucaskumara/stk';
+import { repo } from './src/repo.ts';
 
 // What the page needs from one GitHub Release. Kept in step with src/releases.d.ts.
 interface Release {
@@ -22,7 +21,7 @@ function githubReleases(): Plugin {
   async function fetchReleases(): Promise<Release[]> {
     const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
     if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers });
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100`, { headers });
     if (!res.ok) throw new Error(`GitHub releases: HTTP ${res.status}`);
     const list = (await res.json()) as any[];
     return list
@@ -57,12 +56,18 @@ function githubReleases(): Plugin {
   };
 }
 
-// A plain static site: `npm run build` writes dist/. Relative asset paths because GitHub Pages
-// serves it under /stk/.
+// `npm run build` writes the static pages to dist/, which wrangler.jsonc publishes along with the server code
+// (worker/).
 export default defineConfig({
   plugins: [svelte(), githubReleases()],
   base: './',
-  build: { outDir: 'dist', emptyOutDir: true },
-  server: { port: 5180, strictPort: true },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    // One HTML file per page: the download page, the overlay builder, the overlay itself, and the legal pages.
+    rolldownOptions: { input: ['index.html', 'overlays/index.html', 'overlays/chat/index.html', 'privacy/index.html', 'terms/index.html'] },
+  },
+  // In dev the server code runs on its own, with `npm run dev:server`.
+  server: { port: 5180, strictPort: true, proxy: { '/api': 'http://localhost:8787' } },
   preview: { port: 5180, strictPort: true },
 });

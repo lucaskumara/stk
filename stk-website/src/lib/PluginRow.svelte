@@ -21,7 +21,7 @@
 
   <div class="get">
     {#if download}
-      <a class="download" href={download.url}>
+      <a class="button" href={download.url}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 15V3" />
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -30,7 +30,7 @@
         Download
       </a>
     {:else}
-      <span class="download disabled" aria-disabled="true">Not released yet</span>
+      <span class="button disabled" aria-disabled="true">Not released yet</span>
     {/if}
     {#if latest}
       <div class="meta">
@@ -60,23 +60,7 @@
   p { margin: 0; color: var(--muted); }
 
   .get { flex: 0 0 200px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
-  .download {
-    height: 44px;
-    padding: 0 16px;
-    white-space: nowrap;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    background: var(--text);
-    color: var(--bg);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-    border-radius: 4px;
-  }
-  a.download:hover { background: #fff; color: var(--bg); }
-  .download.disabled { opacity: 0.4; cursor: not-allowed; }
+  .disabled { opacity: 0.4; cursor: not-allowed; }
 
   .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; line-height: 19px; }
   .size { color: var(--muted); }

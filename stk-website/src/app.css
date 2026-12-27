@@ -1,8 +1,4 @@
-/* Self-hosted so the site loads nothing from other origins. */
-@import '@fontsource/instrument-sans/latin-400.css';
-@import '@fontsource/instrument-sans/latin-600.css';
-@import '@fontsource/jetbrains-mono/latin-400.css';
-@import '@fontsource/jetbrains-mono/latin-700.css';
+@import './fonts.css';
 
 /* The STK Plugins design system's tokens, as the docks' app.css names them. */
 :root {
@@ -28,6 +24,27 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Side padding only, so each block's own top and bottom padding isn't overridden. */
+.column { max-width: var(--column, 720px); margin: 0 auto; padding-inline: 24px; }
+
 a { color: var(--muted); }
 a:hover { color: var(--text); }
 a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* The design system's primary button, for links. */
+.button {
+  height: 44px;
+  padding: 0 16px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 4px;
+}
+a.button:hover { background: #fff; color: var(--bg); }
