@@ -66,6 +66,14 @@ function clamp(value: string | null, range: { min: number; max: number; fallback
   return Math.min(range.max, Math.max(range.min, Math.round(number)));
 }
 
+/** The overlay's size after its centered preview, drawn at `scale`, has had its bottom right corner dragged. */
+export function draggedSize(start: { width: number; height: number }, moved: { x: number; y: number }, scale: number) {
+  return {
+    width: clamp(String(start.width + (2 * moved.x) / scale), WIDTH),
+    height: clamp(String(start.height + moved.y / scale), HEIGHT),
+  };
+}
+
 function channelList(platform: Platform, value: string | null): string[] {
   const channels = (value ?? '').split(',').map((input) => normaliseChannel(platform, input));
   return [...new Set(channels.filter(Boolean))];

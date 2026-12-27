@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normaliseChannel, parseConfig, toQuery, type OverlayConfig } from '../src/lib/overlay/config.ts';
+import { draggedSize, normaliseChannel, parseConfig, toQuery, type OverlayConfig } from '../src/lib/overlay/config.ts';
 import { applyEvent, visibleMessages, MAX_MESSAGES, type ChatMessage } from '../src/lib/overlay/messages.ts';
 import { isReconnect, parseTwitch } from '../src/lib/overlay/twitch.ts';
 import { findChannel } from '../src/lib/overlay/lookup.ts';
@@ -105,6 +105,17 @@ test('sample chat stays in range at both ends of the random source', () => {
   }
   const gaps = CHAT_SPEEDS.map((speed) => [sampleDelayMs(speed, () => 0), sampleDelayMs(speed, () => 1)]);
   assert.deepEqual(gaps, [[5000, 10000], [2000, 5000], [200, 2000]]);
+});
+
+test('dragging the preview corner resizes the overlay, within its limits', () => {
+  const start = { width: 400, height: 600 };
+  // The preview is centered, so its corner moves half as far as the width grows.
+  assert.deepEqual(draggedSize(start, { x: 50, y: -100 }, 1), { width: 500, height: 500 });
+  // Shown at half size, the same drag covers twice as many of the overlay's pixels.
+  assert.deepEqual(draggedSize(start, { x: 50, y: 100 }, 0.5), { width: 600, height: 800 });
+  assert.deepEqual(draggedSize(start, { x: 0.3, y: 0.3 }, 1), { width: 401, height: 600 });
+  assert.deepEqual(draggedSize(start, { x: 9999, y: 9999 }, 1), { width: 1920, height: 1080 });
+  assert.deepEqual(draggedSize(start, { x: -9999, y: -9999 }, 1), { width: 200, height: 100 });
 });
 
 test('Twitch badges are its known roles', () => {

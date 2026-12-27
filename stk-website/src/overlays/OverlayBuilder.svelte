@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FADE_SECONDS, FONTS, FONT_SIZE, HEIGHT, WIDTH, parseConfig, toQuery, type OverlayConfig } from '../lib/overlay/config';
+  import { FADE_SECONDS, FONTS, FONT_SIZE, HEIGHT, WIDTH, draggedSize, parseConfig, toQuery, type OverlayConfig } from '../lib/overlay/config';
   import { connectChannels } from '../lib/overlay/connect';
   import { applyEvent, type ChatMessage } from '../lib/overlay/messages';
   import { CHAT_SPEEDS, sampleDelayMs, sampleMessage } from '../lib/overlay/samples';
@@ -18,6 +18,18 @@
 
   let paneWidth = $state(0);
   const scale = $derived(Math.min(1, paneWidth / config.width, PREVIEW_MAX_HEIGHT / config.height));
+
+  let drag: { x: number; y: number; width: number; height: number; scale: number } | null = null;
+
+  function startResize(event: PointerEvent & { currentTarget: HTMLElement }) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag = { x: event.clientX, y: event.clientY, width: config.width, height: config.height, scale };
+  }
+
+  function resize(event: PointerEvent) {
+    if (!drag) return;
+    Object.assign(draft, draggedSize(drag, { x: event.clientX - drag.x, y: event.clientY - drag.y }, drag.scale));
+  }
 
   let wantsLive = $state(false);
   const showsLive = $derived(wantsLive && hasChannel);
@@ -95,6 +107,8 @@
         <div class="scaled" style:transform="scale({scale})">
           <ChatBox messages={showsLive ? liveMessages : samples} {config} />
         </div>
+        <!-- For the mouse and touch; the Width and Height fields do the same from the keyboard. -->
+        <div class="corner" role="presentation" title="Drag to resize" onpointerdown={startResize} onpointermove={resize} onlostpointercapture={() => (drag = null)}></div>
       </div>
       <p class="intro">{config.width} × {config.height}{scale < 1 ? `, shown at ${Math.round(scale * 100)}%` : ''}</p>
       <div class="controls">
@@ -102,12 +116,15 @@
           <button type="button" aria-pressed={!showsLive} onclick={() => (wantsLive = false)}>Sample</button>
           <button type="button" aria-pressed={showsLive} onclick={() => (wantsLive = true)} disabled={!hasChannel} title={hasChannel ? null : 'Add a channel first'}>Live</button>
         </div>
-        {#if !showsLive}
+        <!-- Hidden rather than removed, so nothing moves when switching to Live. -->
+        <div class="speed" class:unused={showsLive}>
+          <span aria-hidden="true">{CHAT_SPEEDS[0].label}</span>
           <input type="range" bind:value={speed} min="0" max={CHAT_SPEEDS.length - 1} step="1" list="chat-speeds" aria-label="Sample chat speed" aria-valuetext={CHAT_SPEEDS[speed].label} title="Chat speed: {CHAT_SPEEDS[speed].label}" />
           <datalist id="chat-speeds">
             {#each CHAT_SPEEDS as _, notch}<option value={notch}></option>{/each}
           </datalist>
-        {/if}
+          <span aria-hidden="true">{CHAT_SPEEDS[CHAT_SPEEDS.length - 1].label}</span>
+        </div>
       </div>
       {#if showsLive && liveProblem}<p role="alert">{liveProblem}</p>{/if}
     </section>
@@ -190,12 +207,16 @@
     .preview { position: static; }
   }
   /* A checkerboard stands for see-through. */
-  .frame { margin: 0 auto; overflow: hidden; outline: 1px solid var(--line); background: repeating-conic-gradient(#222 0 25%, #2c2c2c 0 50%) 0 0 / 24px 24px; }
+  .frame { position: relative; margin: 0 auto; overflow: hidden; outline: 1px solid var(--line); background: repeating-conic-gradient(#222 0 25%, #2c2c2c 0 50%) 0 0 / 24px 24px; }
   .scaled { transform-origin: top left; }
+  .corner { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; cursor: nwse-resize; touch-action: none; background: repeating-linear-gradient(135deg, transparent 0 3px, var(--muted) 3px 4px) bottom 3px right 3px / 12px 12px no-repeat; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  .corner:hover { filter: brightness(1.6); }
   .preview p { margin: 8px 0 0; text-align: center; font: 400 13px var(--mono); }
 
-  .controls { display: flex; align-items: center; justify-content: center; gap: 16px; height: 32px; margin-top: 12px; }
-  .controls input { width: 120px; }
+  .controls { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; }
+  .speed { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+  .speed input { width: 120px; height: 24px; }
+  .unused { visibility: hidden; }
   .source { display: flex; padding: 2px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
   .source button { height: 26px; padding: 0 12px; border-radius: 2px; font-size: 13px; }
   .source button[aria-pressed='false'] { background: none; color: var(--muted); }
